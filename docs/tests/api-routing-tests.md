@@ -66,11 +66,23 @@ Remarques :
 - Les points de `geometry` sont en `[lon, lat]` : à convertir si la bibliothèque de carte attend `{ latitude, longitude }`.
 - Test fait avec Node : le comportement depuis le navigateur (Expo web, CORS) n'est pas testé.
 
-## 4. Correspondance avec casablancaLines.js
+## 4. Correspondance avec casablancaLines.js (estimation multimodale)
 
-ORS (profil `foot-walking`) ne connaît pas les lignes de tramway ou de bus : il ne donne que le trajet à pied.
-La méthode pour rapprocher un trajet des lignes de `casablancaLines.js` sera définie quand l'issue #5 aura fixé
-le format des arrêts (par exemple s'ils contiennent des coordonnées).
+Proposition à valider avec l'équipe (Mounib, Elias) :
+
+- ORS (profil `foot-walking`) ne donne que le trajet **à pied** : distance et durée. Il ne connaît pas les lignes de
+  tramway et de bus.
+- `casablancaLines.js` (#5) fournit pour chaque ligne : code, nom, type, couleur, terminus, fréquence et arrêts principaux.
+- Estimation de la durée par mode, dans `routingService.js` (#11) :
+  1. À pied : la durée donnée par ORS.
+  2. Tramway, busway, bus : durée = distance ÷ vitesse moyenne du type de ligne + temps d'attente estimé à partir de la
+     fréquence de la ligne (par exemple la moitié de l'intervalle). La distance à pied donnée par ORS sert d'approximation.
+  3. La ligne proposée est celle dont les arrêts principaux sont les plus proches du départ et de l'arrivée.
+- Pour que l'étape 3 soit possible, les arrêts de `casablancaLines.js` doivent avoir des coordonnées (latitude, longitude),
+  et le format de `frequency` doit être précisé (en minutes ?). À demander à Elias (#5).
+- Les vitesses moyennes par type de ligne ne sont définies dans aucune issue : à décider ensemble et à ranger dans
+  `constants.js` (#5).
+- Ces durées sont des **estimations**, pas des horaires réels : à indiquer dans l'interface.
 
 ## 5. Points à valider avec l'équipe
 

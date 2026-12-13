@@ -9,16 +9,14 @@ const params = new URLSearchParams({
   format: 'jsonv2',
   limit: '5',
   countrycodes: 'ma',
-  // lon,lat : gauche,haut,droite,bas (zone approximative de Casablanca)
-  viewbox: '-7.75,33.70,-7.45,33.45',
+    // lon,lat : gauche,haut,droite,bas (zone définie dans l'issue #4)
+  viewbox: '-7.70,33.63,-7.48,33.50',
   bounded: '1', // ne garde que les résultats DANS la zone
     'accept-language': 'fr', // noms en français (au lieu de FR + AR + Tifinagh)
 });
 
 const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
-  headers: {
-    'User-Agent': 'CasaGo-EMSI-student-project/1.0 (https://github.com/MounibStudio/casago-mobile-app)',
-  },
+    headers: { 'User-Agent': 'CasaGo-MobileApp/1.0' },
 });
 
 console.log('HTTP', res.status);

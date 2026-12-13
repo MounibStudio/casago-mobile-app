@@ -15,9 +15,9 @@ Scripts : `docs/tests/nominatim-test.mjs` et `docs/tests/ors-test.mjs`.
 
 - URL : `https://nominatim.openstreetmap.org/search`
 - Paramètres utilisés : `q`, `format=jsonv2`, `limit=5`, `countrycodes=ma`,
-  `viewbox=-7.75,33.70,-7.45,33.45` (lon,lat : gauche,haut,droite,bas), `bounded=1`, `accept-language=fr`.
-- La zone `viewbox` est une approximation de Casablanca, à valider avec l'équipe.
-- En-tête `User-Agent` personnalisé obligatoire (ici : `CasaGo-EMSI-student-project/1.0 (URL du dépôt)`).
+  `viewbox=-7.70,33.63,-7.48,33.50` (lon,lat : gauche,haut,droite,bas), `bounded=1`, `accept-language=fr`.
+- La zone `viewbox` est celle définie dans l'issue #4.
+- En-tête `User-Agent` personnalisé obligatoire (ici : `CasaGo-MobileApp/1.0`).
 - Règles du serveur public : 1 requête/seconde maximum pour toute l'application, User-Agent personnalisé,
   attribution OSM et cache des résultats, **pas d'autocomplétion côté client**.
   Politique : https://operations.osmfoundation.org/policies/nominatim/
@@ -27,9 +27,9 @@ Résultats obtenus :
 | Recherche | Résultat |
 |---|---|
 | "Maarif Casablanca" | 2 résultats : arrondissement du Maârif (33.5708072, -7.6282984) et quartier Maârif (33.5836296, -7.6367005) |
-| "Gare Casa Port" | 1 résultat : Gare Casa-Port (33.5996196, -7.6141997) |
+| "Gare Casa Port" | 1 résultat : Gare Casa-Port (33.5997487, -7.6140517) |
 | "Tour Hassan" (Rabat) | 0 résultat : hors de la zone, `bounded=1` fonctionne |
-| "Rabat" | 5 résultats : des rues "Route de Rabat" situées dans Casablanca (pas la ville de Rabat) |
+| "Rabat" | 5 résultats : des rues "Autoroute Rabat - Safi" et "Route de Rabat" situées dans Casablanca (pas la ville de Rabat) |
 
 Remarques :
 - La recherche libre renvoie aussi des rues, des quartiers et des arrondissements.

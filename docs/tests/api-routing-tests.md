@@ -38,20 +38,24 @@ Remarques :
 
 ## 3. OpenRouteService (itinéraire à pied)
 
-- Endpoint : `POST https://api.heigit.org/openrouteservice/v2/directions/foot-walking`
+- Endpoint (format GeoJSON) : `POST https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson`
+- Sans `/geojson`, ORS renvoie un autre format (`routes[0]`) : nous utilisons GeoJSON, comme demandé dans l'issue.
 - L'ancienne adresse `api.openrouteservice.org` est dépréciée (arrêt annoncé le 28/09/2026) :
   https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912
 - Authentification : en-tête `Authorization: <clé API>`.
 - Corps JSON : `{ "coordinates": [[lon, lat], [lon, lat]] }`. **ORS attend longitude puis latitude.**
 
-Test : Maârif → Gare Casa-Port. Résultat : HTTP 200, 3479 m, 42 min, 47 étapes.
+Test : Maârif (-7.6367005, 33.5836296) → Gare Casa-Port (-7.6140517, 33.5997487), en lon, lat.
+Résultat : HTTP 200, 3489.9 m, 2512.7 s (environ 42 min), 47 étapes.
 
-Structure de la réponse :
+Structure de la réponse (GeoJSON) :
 
-- Racine : `bbox`, `metadata`, `routes`
-- `routes[0]` : `bbox`, `geometry`, `segments`, `summary`, `warnings`, `way_points`
-- `routes[0].summary` : `distance` (mètres), `duration` (secondes)
-- `routes[0].segments[0].steps[]` : `distance`, `duration`, `instruction`, `name`, `type`, `way_points`
+- Racine : `bbox`, `features`, `metadata`, `type`
+- `features[0]` : `bbox`, `geometry`, `properties`, `type`
+- `features[0].geometry` : de type `LineString`, liste des points `[lon, lat]` du trajet (158 points pour ce test)
+- `features[0].properties` : `segments`, `summary`, `warnings`, `way_points`
+- `features[0].properties.summary` : `distance` (mètres), `duration` (secondes)
+- `features[0].properties.segments[0].steps[]` : `distance`, `duration`, `instruction`, `name`, `type`, `way_points`
 
 Exemple de première étape :
 
@@ -59,6 +63,7 @@ Exemple de première étape :
 
 Remarques :
 - Les instructions sont en anglais par défaut : vérifier l'option de langue pour le français (#11).
+- Les points de `geometry` sont en `[lon, lat]` : à convertir si la bibliothèque de carte attend `{ latitude, longitude }`.
 - Test fait avec Node : le comportement depuis le navigateur (Expo web, CORS) n'est pas testé.
 
 ## 4. Correspondance avec casablancaLines.js

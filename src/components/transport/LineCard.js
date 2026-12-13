@@ -32,32 +32,34 @@ function LineCard({ line, isFavorite = false, onPress, onToggleFavorite }) {
   };
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Ligne ${code}, ${terminus.from} à ${terminus.to}`}
-      onPress={handlePress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-    >
-      <View style={[styles.badge, { backgroundColor: color }]}>
-        <Text style={styles.badgeText}>{code}</Text>
-      </View>
-
-      <View style={styles.content}>
-        <View style={styles.titleRow}>
-          <Text style={styles.name} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={styles.typeLabel}>{LINE_TYPE_LABELS[type] || type}</Text>
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Ligne ${code}, ${terminus.from} à ${terminus.to}`}
+        onPress={handlePress}
+        style={({ pressed }) => [styles.mainAction, pressed && styles.cardPressed]}
+      >
+        <View style={[styles.badge, { backgroundColor: color }]}>
+          <Text style={styles.badgeText}>{code}</Text>
         </View>
 
-        <Text style={styles.terminus} numberOfLines={1}>
-          {terminus.from} ↔ {terminus.to}
-        </Text>
+        <View style={styles.content}>
+          <View style={styles.titleRow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {name}
+            </Text>
+            <Text style={styles.typeLabel}>{LINE_TYPE_LABELS[type] || type}</Text>
+          </View>
 
-        <Text style={styles.meta} numberOfLines={1}>
-          Toutes les {frequencyMin} min · {lengthKm} km
-        </Text>
-      </View>
+          <Text style={styles.terminus} numberOfLines={1}>
+            {terminus.from} ↔ {terminus.to}
+          </Text>
+
+          <Text style={styles.meta} numberOfLines={1}>
+            Toutes les {frequencyMin} min · {lengthKm} km
+          </Text>
+        </View>
+      </Pressable>
 
       <Pressable
         accessibilityRole="button"
@@ -75,7 +77,7 @@ function LineCard({ line, isFavorite = false, onPress, onToggleFavorite }) {
           color={isFavorite ? colors.warning : colors.textSecondary}
         />
       </Pressable>
-    </Pressable>
+    </View>
   );
 }
 
@@ -89,6 +91,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
+  },
+  mainAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   cardPressed: {
     opacity: 0.9,

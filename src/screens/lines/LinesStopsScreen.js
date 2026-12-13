@@ -146,6 +146,7 @@ export default function LinesStopsScreen({ navigation }) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.filtersScroll}
         contentContainerStyle={styles.filtersRow}
       >
         {FILTERS.map((filter) => {
@@ -227,7 +228,12 @@ const styles = StyleSheet.create({
     color: colors.text,
     paddingVertical: spacing.sm,
   },
+  filtersScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   filtersRow: {
+    alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,

@@ -1,51 +1,62 @@
-# Compte-rendu de réunion — Semaine 1 (CR-S01)
+# Compte-rendu de réunion — Bilan Sprint 0 & Sprint 1 (CR-S01)
 
-- **Projet :** CasaGo (4IIR – Groupe 1, EMSI)
+- **Projet :** CasaGo — Mobilité urbaine intelligente à Casablanca (4IIR – Groupe 1, EMSI)
 - **Date :** 14 décembre 2026
-- **Responsable de réunion :** Mounib Afailal
-- **Présents :** Mounib Afailal, Oualaeddine Ejjed, Kamal Ballage, Elias Chakroun
+- **Responsable du groupe :** Mounib Afailal (`MounibStudio`)
+- **Membres présents :**
+  - Mounib Afailal (`MounibStudio`)
+  - Oualaeddine Ejjed (`Oualaeddineejj`)
+  - Kamal Ballage (`Knizmo`)
+  - Elias Chakroun (`Yushi5058`)
 
 ---
 
-## 1. Pourquoi on s'est réunis ?
-Cette première réunion de la semaine 1 avait pour but de lancer officiellement le projet **CasaGo**, de valider notre Cahier des Charges, de vérifier que tout le monde maîtrise le fonctionnement de GitHub (Issues, branches et Pull Requests) et de faire le point sur ce que chacun a terminé pour le **Sprint 0**.
+## 1. Objectif de la réunion
+Faire le point complet après la fin des **Sprints 0 et 1**, vérifier l'intégration du code de chaque membre sur `develop` et préparer le premier bilan d'avancement à transmettre à notre encadrante.
 
 ---
 
-## 2. Comment on s'est organisé en équipe ?
-Pour que personne ne touche aux fichiers des autres et qu'on travaille à parts égales (25 % chacun), on s'est réparti le projet comme suit :
+## 2. Organisation de l'équipe et règles GitHub
+Pour travailler sans conflits et garder une répartition équitable (25 % chacun), nous avons découpé le projet par modules indépendants :
+- **Mounib :** initialisation du projet, thème & navigation globale, authentification locale (`AuthContext`), écrans Connexion / Inscription / Profil, gestion des PRs et comptes-rendus.
+- **Oualaeddine :** client HTTP Axios (`apiClient`), API Open-Meteo (`weatherService`, `WeatherContext` avec cache 6h), moteur de recommandation R1–R8, formatage des unités et améliorations UI/UX.
+- **Kamal :** tests et services cartographiques (Nominatim & OpenRouteService), gestion d'erreurs (`ErrorBanner`), futurs écrans Recherche & Détails d'un trajet.
+- **Elias :** référentiel local des lignes de Casablanca (`casablancaLines.js`), couche `AsyncStorage` (`storageService`), composants UI communs, écran Lignes & Arrêts et futur écran Favoris.
 
-- **Mounib :** mise en place du projet Expo, couleurs/thème, navigation entre les écrans, puis connexion / inscription / profil, et suivi du groupe.
-- **Oualaeddine :** tout ce qui concerne la météo (API Open-Meteo), les règles qui conseillent le meilleur transport, l'écran d'accueil et la gestion des appels réseau.
-- **Kamal :** recherche d'adresses et calcul d'itinéraires (Nominatim et OpenRouteService), gestion des erreurs API et écrans de recherche / détails d'un trajet.
-- **Elias :** liste des lignes et arrêts de Casablanca, sauvegarde hors-ligne sur le téléphone (`AsyncStorage`), composants réutilisables (boutons, champs) et écran des favoris.
-
-On s'est aussi mis d'accord sur deux règles simples pour GitHub :
-1. On ne code pas directement sur `main` : chaque tâche a sa propre Issue et sa propre branche, puis on ouvre une Pull Request vers `develop` pour que tout soit relu avant d'être validé.
-2. On ne met jamais le fichier `.env` (qui contient les clés API) sur GitHub — on partage seulement `.env.example`.
-
----
-
-## 3. Ce qu'on a réussi à faire cette semaine (Sprint 0)
-Toutes les tâches prévues pour démarrer le projet ont été terminées et validées sur `develop` :
-
-- **Mounib (`#1` et `#2`) :** création du projet Expo et des dossiers, mise en place de `main` et `develop`, création du thème (couleurs, tailles de texte) et des 8 écrans de base reliés avec React Navigation.
-- **Oualaeddine (`#3`) :** test de l'API Open-Meteo pour Casablanca et écriture du moteur de recommandation météo/transport (les 33 cas de test passent sans erreur).
-- **Kamal (`#4`) :** test des APIs Nominatim et OpenRouteService avec des scripts de vérification et un document récapitulatif pour l'équipe.
-- **Elias (`#5`) :** création du fichier des 11 lignes de Casablanca (Tramway T1–T4, Busway BW1–BW2 et 5 lignes de Bus, soit 157 arrêts) et du système de sauvegarde locale sécurisée (`storageService`).
-
-**Petite avance bonus :** Elias a déjà pris de l'avance sur le Sprint 1 en terminant les boutons/champs communs (`#8`) et l'écran **Lignes & Arrêts** (`#12`).
+**Fonctionnement GitHub :**
+- Toutes les tâches sont suivies via des **Issues** classées par Sprint (Milestones Sprint 0 à Sprint 5).
+- Chaque tâche se fait sur une branche dédiée puis est relue et fusionnée dans `develop` via une **Pull Request** (`main` reste réservée aux versions stables).
 
 ---
 
-## 4. Petits problèmes vus et réglés ensemble
-- Lors des tests de l'écran **Lignes & Arrêts** sur navigateur Web, les boutons de filtres (`Tous`, `Tramway`, `Busway`, `Bus`) changeaient de taille et `LineCard` affichait un avertissement parce qu'un bouton était imbriqué dans un autre. Mounib a corrigé l'affichage directement sur `develop`.
-- Côté itinéraires, Kamal a confirmé qu'OpenRouteService donne le trajet et la distance à pied, donc on s'appuiera sur notre fichier `casablancaLines.js` pour proposer la correspondance Tram/Busway adaptée.
+## 3. Travail réalisé et validé (Sprint 0 + Sprint 1 : 12 / 12 issues terminées)
+
+### Sprint 0 — Cadrage, socle technique & tests APIs (`#1` à `#6`)
+- **`#1` (Mounib) :** création du projet Expo (JavaScript pur, sans TypeScript), installation des bibliothèques de base, arborescence `src/` et `docs/`, configuration `.gitignore` / `.env.example`, mise en place de `main` et `develop`.
+- **`#2` (Mounib) :** création du thème global (`src/theme/`) et de la navigation imbriquée (`RootNavigator`, `AuthNavigator`, `MainTabNavigator` avec 5 onglets et 8 écrans).
+- **`#3` (Oualaeddine) :** test réel d'Open-Meteo pour Casablanca, moteur de recommandation R1–R8 (`recommendationEngine.js`) et formatters (`formatters.js`), validés par **33 tests automatiques**.
+- **`#4` (Kamal) :** tests des APIs Nominatim et OpenRouteService avec scripts de vérification et document d'analyse (`docs/tests/api-routing-tests.md`).
+- **`#5` (Elias) :** base locale des **11 lignes de Casablanca** (T1–T4, BW1–BW2, 5 bus = 157 arrêts) et wrapper sécurisé `storageService.js` autour d'`AsyncStorage`.
+- **`#6` (Mounib) :** rédaction du suivi et compte-rendu.
+
+### Sprint 1 — Briques socles, services & premiers écrans (`#7` à `#12`)
+- **`#7` (Oualaeddine) :** client HTTP centralisé `apiClient.js` avec Axios (`timeout: 8000` ms) et normalisation des erreurs réseau/HTTP en français (**19 tests réussis**).
+- **`#8` (Elias) :** composants UI réutilisables (`CustomButton`, `CustomInput` avec affichage/masquage du mot de passe, `LoadingSpinner`).
+- **`#9` (Mounib) :** validation des formulaires (`validators.js`), service d'authentification locale (`authService.js`), `AuthContext` avec reconnexion automatique au démarrage et préservation des favoris à la déconnexion, écrans `LoginScreen`, `RegisterScreen` et `ProfileScreen`.
+- **`#10` (Oualaeddine) :** `weatherService.js`, `weatherState.js` et `WeatherContext.js` (appel réel Open-Meteo + cache local de 6h dans `AsyncStorage`, **30 tests réussis**).
+- **`#11` (Kamal) :** `geocodingService.js` (Nominatim restreint à Casablanca, cache 7 jours, 1 req/s), `routingService.js` (OpenRouteService `foot-walking` + durées estimées par mode) et composant `ErrorBanner.js`.
+- **`#12` (Elias) :** `LineCard.js` et écran `LinesStopsScreen.js` (recherche instantanée, filtres par mode et favoris enregistrés localement).
+- **Améliorations transverses intégrées :** correction du layout des filtres et boutons imbriqués sur Web (`LinesStopsScreen` / `LineCard`) et refonte UI/UX v2 (barre d'onglets flottante, animations d'apparition, cartes profil et écrans Auth modernisés).
 
 ---
 
-## 5. Ce qu'on fait la semaine prochaine (Sprint 1)
-1. **Oualaeddine (`#7` en priorité, puis `#10`) :** préparer le fichier commun `apiClient.js` pour les appels API (attendu par Kamal), puis connecter la vraie météo dans `WeatherContext`.
-2. **Mounib (`#9`) :** coder les vrais écrans Connexion, Inscription et Profil avec sauvegarde de session.
-3. **Kamal (`#11`) :** coder les services de recherche d'adresse / trajet et le bandeau d'erreur (`ErrorBanner`).
-4. **Elias :** comme il a déjà fini son Sprint 1, il va pouvoir aider sur les relectures de code et préparer la suite (écran des Favoris hors-ligne).
+## 4. Point d'attention relevé pour l'encadrante
+- **Stockage des comptes utilisateurs (`@casago_users_db`) :** conformément au Cahier des Charges V1 et au caractère optionnel du stockage distant, les comptes sont actuellement stockés localement dans `AsyncStorage`. Nous souhaitons demander l'avis de l'encadrante : faut-il conserver ce fonctionnement local pour la V1 ou basculer vers une base distante (type Firebase Auth) afin de permettre la connexion multi-appareils et le suivi des inscrits ?
+
+---
+
+## 5. Prochaines étapes (Sprint 2)
+- **Elias (`#20`) :** `FavoritesContext.js`, `FavoriteItemCard.js` et écran `FavoritesScreen.js`.
+- **Oualaeddine (`#21`) :** `WeatherRecommendationCard.js` et écran `HomeScreen.js`.
+- **Kamal (`#22`) :** `RouteStepItem.js`, `SearchRouteScreen.js` et `RouteDetailsScreen.js`.
+- **Mounib (`#23`) :** intégration finale des Contextes dans `App.js`, revues des Pull Requests et compte-rendu suivant.

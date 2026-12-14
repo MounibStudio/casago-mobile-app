@@ -1,35 +1,52 @@
 export const colors = {
-  // Identité CasaGo
-  primary: '#1F4E79',
-  primaryDark: '#163757',
-  primaryLight: '#E8F0FA',
-  accent: '#00897B',
+  // Identité CasaGo (Bleu nuit profond + Vert mobilité)
+  primary: '#0B132B',
+  primaryDark: '#060A17',
+  indigo: '#1E293B',
+  darkBg: '#0B132B',
+  darkGradientEnd: '#1C2541',
+  primaryLight: '#E0F9F1',
+
+  // Accent principal
+  accent: '#00B884',
+  accentDark: '#00966B',
+  accentSoft: 'rgba(0, 184, 132, 0.14)',
 
   // Surfaces & textes
-  background: '#F5F7FA',
+  background: '#F4F6FA',
   surface: '#FFFFFF',
-  text: '#1A202C',
+  surfaceMuted: '#F8FAFC',
+  text: '#0B132B',
   textSecondary: '#64748B',
+  textMuted: '#94A3B8',
   border: '#E2E8F0',
 
+  // Glassmorphism sur fond sombre
+  glassBg: 'rgba(255, 255, 255, 0.12)',
+  glassBorder: 'rgba(255, 255, 255, 0.22)',
+
   // États & feedback
-  success: '#2E7D32',
-  successLight: '#E8F5E9',
-  warning: '#ED6C02',
-  warningLight: '#FFF3E0',
-  error: '#C62828',
-  errorLight: '#FFEBEE',
+  success: '#10B981',
+  successLight: '#D1FAE5',
+  warning: '#F59E0B',
+  warningLight: '#FEF3C7',
+  error: '#EF4444',
+  errorLight: '#FEE2E2',
   offline: '#475569',
 
-  // Codes couleurs officiels réseau Casablanca
+  // Couleurs officielles des lignes Casablanca
   transport: {
-    T1: '#D32F2F',
-    T2: '#F57C00',
-    T3: '#1976D2',
-    T4: '#388E3C',
-    BW1: '#00838F',
-    BW2: '#6A1B9A',
-    BUS: '#455A64',
-    WALK: '#546E7A',
+    tramway: '#E11D48',
+    tramwayAlt: '#0284C7',
+    busway: '#F59E0B',
+    bus: '#10B981',
+    T1: '#E11D48',
+    T2: '#F59E0B',
+    T3: '#0284C7',
+    T4: '#10B981',
+    BW1: '#F59E0B',
+    BW2: '#0284C7',
+    BUS: '#10B981',
+    WALK: '#64748B',
   },
 };

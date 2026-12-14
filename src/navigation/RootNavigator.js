@@ -1,17 +1,19 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useAuth } from '../context/AuthContext';
+import { LoadingSpinner } from '../components/common';
 import AuthNavigator from './AuthNavigator';
 import MainTabNavigator from './MainTabNavigator';
 
 /**
- * Bascule entre le flux d'authentification et les onglets principaux.
- * Sera connecté à AuthContext lors de l'issue #9 (Sprint 1).
+ * Bascule entre le flux d'authentification et les onglets principaux
+ * selon la session stockée dans AuthContext.
  */
 export default function RootNavigator() {
-  const [userToken, setUserToken] = useState(null);
+  const { userToken, isLoading } = useAuth();
 
-  if (!userToken) {
-    return <AuthNavigator onDemoLogin={() => setUserToken('demo-token')} />;
+  if (isLoading) {
+    return <LoadingSpinner message="Chargement de votre session..." />;
   }
 
-  return <MainTabNavigator onDemoLogout={() => setUserToken(null)} />;
+  return userToken ? <MainTabNavigator /> : <AuthNavigator />;
 }

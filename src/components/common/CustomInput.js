@@ -1,18 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../theme';
 
 /**
  * Champ de saisie de CasaGo avec libellé, message d'erreur et
  * bascule afficher/masquer pour les mots de passe.
- *
- * @param {object} props
- * @param {string} props.label Libellé affiché au-dessus du champ
- * @param {string} props.value Valeur contrôlée
- * @param {(text: string) => void} props.onChangeText
- * @param {string} [props.error] Message d'erreur affiché sous le champ
- * @param {boolean} [props.secureTextEntry] Active la bascule de visibilité
  */
 export default function CustomInput({
   label,
@@ -56,7 +49,7 @@ export default function CustomInput({
       >
         <TextInput
           accessibilityLabel={label}
-          style={[styles.input, style]}
+          style={[styles.input, Platform.OS === 'web' && styles.webInput, style]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -79,7 +72,7 @@ export default function CustomInput({
             <Ionicons
               name={isPasswordHidden ? 'eye-outline' : 'eye-off-outline'}
               size={20}
-              color={colors.textSecondary}
+              color={isFocused ? colors.accent : colors.textSecondary}
             />
           </Pressable>
         ) : null}
@@ -98,21 +91,22 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.text,
     fontWeight: '600',
-    marginBottom: spacing.xs,
+    marginBottom: spacing.xs + 2,
   },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 48,
+    minHeight: 50,
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
   fieldFocused: {
-    borderColor: colors.primary,
+    borderColor: colors.accent,
+    backgroundColor: colors.surface,
   },
   fieldError: {
     borderColor: colors.error,
@@ -123,6 +117,9 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.text,
     paddingVertical: spacing.sm,
+  },
+  webInput: {
+    outlineStyle: 'none',
   },
   error: {
     ...typography.caption,

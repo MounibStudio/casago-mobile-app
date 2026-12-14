@@ -6,6 +6,7 @@
  */
 
 export const STORAGE_KEYS = {
+  USERS_DB: '@casago_users_db',
   AUTH_TOKEN: '@casago_auth_token',
   USER_PROFILE: '@casago_user_profile',
   FAVORITE_LINES: '@casago_favorite_lines',

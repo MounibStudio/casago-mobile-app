@@ -1,216 +1,307 @@
-import React, { useEffect, useRef } from 'react';
+
+import React from 'react';
+
 import {
-  Animated,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, shadows, spacing, typography } from '../../theme';
+
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+} from '../../theme';
 
 /**
- * Mise en page moderne et animée partagée par Connexion et Inscription.
+ * Structure commune des ecrans d'authentification.
+ * Design System : Atlantic Blue.
  */
 export default function AuthLayout({
   title,
   subtitle,
-  errorBanner,
-  shakeKey = 0,
   children,
   footer,
+  errorBanner,
+  onBack,
 }) {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(28)).current;
-  const logoScale = useRef(new Animated.Value(0.8)).current;
-  const shakeAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 450,
-        useNativeDriver: true,
-      }),
-      Animated.spring(slideAnim, {
-        toValue: 0,
-        speed: 14,
-        bounciness: 6,
-        useNativeDriver: true,
-      }),
-      Animated.spring(logoScale, {
-        toValue: 1,
-        speed: 12,
-        bounciness: 8,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [fadeAnim, slideAnim, logoScale]);
-
-  useEffect(() => {
-    if (!shakeKey) return;
-
-    Animated.sequence([
-      Animated.timing(shakeAnim, { toValue: -8, duration: 55, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: 8, duration: 55, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: -5, duration: 55, useNativeDriver: true }),
-      Animated.timing(shakeAnim, { toValue: 0, duration: 55, useNativeDriver: true }),
-    ]).start();
-  }, [shakeKey, shakeAnim]);
-
   return (
-    <LinearGradient
-      colors={[colors.darkBg, colors.darkGradientEnd]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.safeArea}
-    >
-      <SafeAreaView style={styles.flex}>
-        <View pointerEvents="none" style={styles.bgGlowTop} />
-        <View pointerEvents="none" style={styles.bgGlowBottom} />
+    <View style={styles.container}>
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      {/* Identite visuelle CasaGo */}
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={styles.brandArea}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Animated.View
-            style={[
-              styles.inner,
-              {
-                opacity: fadeAnim,
-                transform: [{ translateY: slideAnim }, { translateX: shakeAnim }],
-              },
-            ]}
-          >
-            <View style={styles.header}>
-              <Animated.View style={[styles.logoBadge, { transform: [{ scale: logoScale }] }]}>
-                <Ionicons name="navigate" size={30} color={colors.surface} />
-              </Animated.View>
-              <Text style={styles.title}>{title}</Text>
-              <Text style={styles.subtitle}>{subtitle}</Text>
+        <View style={styles.brandContent}>
+
+          <View style={styles.brandRow}>
+            <View style={styles.logoBadge}>
+              <Ionicons
+                name="navigate"
+                size={27}
+                color={colors.onPrimary}
+              />
             </View>
 
-            <View style={styles.card}>
+            <Text style={styles.brandName}>
+              CasaGo.
+            </Text>
+          </View>
+
+          <Text style={styles.tagline}>
+            Votre ville, à votre rythme.
+          </Text>
+
+          <Text style={styles.brandDescription}>
+            La mobilité intelligente à Casablanca.
+          </Text>
+
+        </View>
+      </SafeAreaView>
+
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={styles.contentArea}
+      >
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={
+            Platform.OS === 'ios'
+              ? 'padding'
+              : undefined
+          }
+        >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.inner}>
+
+              {onBack ? (
+                <Pressable
+                  onPress={onBack}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retour à la connexion"
+                  style={styles.backButton}
+                >
+                  <Ionicons
+                    name="arrow-back"
+                    size={20}
+                    color={colors.primary}
+                  />
+
+                  <Text style={styles.backText}>
+                    Retour
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <View style={styles.header}>
+                <Text
+                  accessibilityRole="header"
+                  style={styles.title}
+                >
+                  {title}
+                </Text>
+
+                {subtitle ? (
+                  <Text style={styles.subtitle}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+
               {errorBanner ? (
                 <View style={styles.errorBox}>
-                  <Ionicons name="alert-circle" size={18} color={colors.error} />
-                  <Text style={styles.errorBoxText}>{errorBanner}</Text>
+                  <Ionicons
+                    name="alert-circle-outline"
+                    size={21}
+                    color={colors.error}
+                  />
+
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={styles.errorText}
+                  >
+                    {errorBanner}
+                  </Text>
                 </View>
               ) : null}
 
-              {children}
-            </View>
+              <View style={styles.form}>
+                {children}
+              </View>
 
-            {footer ? <View style={styles.footer}>{footer}</View> : null}
-          </Animated.View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+              {footer ? (
+                <View style={styles.footer}>
+                  {footer}
+                </View>
+              ) : null}
+
+              <View style={styles.bottomBrand}>
+                <Text style={styles.bottomText}>
+                  CasaGo — Mobilité urbaine
+                </Text>
+              </View>
+
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  container: {
     flex: 1,
-    backgroundColor: colors.darkBg,
-    overflow: 'hidden',
+    backgroundColor: colors.background,
   },
+
   flex: {
     flex: 1,
   },
-  bgGlowTop: {
-    position: 'absolute',
-    top: -120,
-    right: -80,
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: colors.accent,
-    opacity: 0.18,
+
+  brandArea: {
+    backgroundColor: colors.primary,
   },
-  bgGlowBottom: {
-    position: 'absolute',
-    bottom: -140,
-    left: -100,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: colors.accent,
-    opacity: 0.12,
+
+  brandContent: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
   },
+
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.ms,
+    marginBottom: spacing.md,
+  },
+
+  logoBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  brandName: {
+    ...typography.display,
+    color: colors.onPrimary,
+  },
+
+  tagline: {
+    ...typography.h2,
+    color: colors.onPrimary,
+  },
+
+  brandDescription: {
+    ...typography.caption,
+    color: colors.primaryLight,
+    marginTop: spacing.xs,
+  },
+
+  contentArea: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
   },
+
   inner: {
     width: '100%',
     maxWidth: 440,
     alignSelf: 'center',
+    flexGrow: 1,
   },
+
   header: {
-    alignItems: 'center',
     marginBottom: spacing.lg,
+    gap: spacing.sm,
   },
-  logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.lg,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
-    elevation: 8,
-  },
+
   title: {
-    ...typography.h1,
-    color: colors.surface,
-    letterSpacing: 0.5,
+    ...typography.display,
+    color: colors.text,
   },
+
   subtitle: {
     ...typography.body,
-    color: '#94A3B8',
-    marginTop: spacing.xs,
-    textAlign: 'center',
+    color: colors.textSecondary,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    ...shadows.lg,
+
+  form: {
+    width: '100%',
   },
-  errorBox: {
+
+  backButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+
+  backText: {
+    ...typography.bodyMedium,
+    color: colors.primary,
+  },
+
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: spacing.sm,
     backgroundColor: colors.errorLight,
-    borderRadius: radius.sm,
-    padding: spacing.sm + 2,
+    borderRadius: radius.md,
+    padding: spacing.ms,
     marginBottom: spacing.md,
   },
-  errorBoxText: {
+
+  errorText: {
     ...typography.caption,
     color: colors.error,
     flex: 1,
   },
+
   footer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
     gap: spacing.xs,
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
+  },
+
+  bottomBrand: {
+    marginTop: 'auto',
+    paddingTop: spacing.xl,
+    alignItems: 'center',
+  },
+
+  bottomText: {
+    ...typography.caption,
+    color: colors.textMuted,
+    textAlign: 'center',
   },
 });

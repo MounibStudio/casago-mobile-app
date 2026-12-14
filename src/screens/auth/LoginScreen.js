@@ -1,47 +1,71 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+
+import React, { useRef, useState } from 'react';
+
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+} from 'react-native';
 
 import AuthLayout from '../../components/auth/AuthLayout';
-import { CustomButton, CustomInput } from '../../components/common';
+import {
+  CustomButton,
+  CustomInput,
+} from '../../components/common';
+
 import { useAuth } from '../../context/AuthContext';
 import { validateLoginForm } from '../../utils/validators';
-import { colors, spacing, typography } from '../../theme';
+
+import {
+  colors,
+  spacing,
+  typography,
+} from '../../theme';
 
 export default function LoginScreen({ navigation }) {
   const { login } = useAuth();
 
+  const passwordRef = useRef(null);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
   const [fieldErrors, setFieldErrors] = useState({});
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [shakeKey, setShakeKey] = useState(0);
 
+  // Supprimer les erreurs pendant la saisie
   const clearFieldError = (field) => {
-    if (fieldErrors[field]) {
-      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
-    }
-    if (authError) {
-      setAuthError('');
-    }
+    setFieldErrors((previous) => ({
+      ...previous,
+      [field]: undefined,
+    }));
+
+    setAuthError('');
   };
 
+  // Connexion avec la logique existante
   const handleLogin = async () => {
-    const { isValid, errors } = validateLoginForm({ email, password });
+    if (submitting) return;
+
+    const { isValid, errors } =
+      validateLoginForm({ email, password });
+
     setFieldErrors(errors);
     setAuthError('');
 
     if (!isValid) {
-      setShakeKey((k) => k + 1);
       return;
     }
 
     setSubmitting(true);
+
     try {
       await login(email, password);
     } catch (error) {
-      setAuthError(error.message || 'Connexion impossible.');
-      setShakeKey((k) => k + 1);
+      setAuthError(
+        error.message || 'Connexion impossible.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -49,21 +73,34 @@ export default function LoginScreen({ navigation }) {
 
   return (
     <AuthLayout
-      title="CasaGo"
-      subtitle="Votre mobilité intelligente à Casablanca"
+      title="Bon retour."
+      subtitle="Connectez-vous pour simplifier vos déplacements à Casablanca."
       errorBanner={authError}
-      shakeKey={shakeKey}
       footer={
         <>
-          <Text style={styles.footerText}>Pas encore de compte ?</Text>
-          <Pressable onPress={() => navigation.navigate('Register')} hitSlop={8}>
-            <Text style={styles.footerLink}>Créer un compte</Text>
+          <Text style={styles.footerText}>
+            Nouveau sur CasaGo ?
+          </Text>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={submitting}
+            onPress={() =>
+              navigation.navigate('Register')
+            }
+            style={styles.footerButton}
+          >
+            <Text style={styles.footerLink}>
+              Créer un compte
+            </Text>
           </Pressable>
         </>
       }
     >
+
       <CustomInput
         label="Adresse e-mail"
+        icon="mail-outline"
         value={email}
         onChangeText={(text) => {
           setEmail(text);
@@ -73,19 +110,32 @@ export default function LoginScreen({ navigation }) {
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
+        autoComplete="email"
+        returnKeyType="next"
+        onSubmitEditing={() =>
+          passwordRef.current?.focus()
+        }
+        editable={!submitting}
         error={fieldErrors.email}
       />
 
       <CustomInput
+        ref={passwordRef}
         label="Mot de passe"
+        icon="lock-closed-outline"
         value={password}
         onChangeText={(text) => {
           setPassword(text);
           clearFieldError('password');
         }}
-        placeholder="Minimum 6 caractères"
+        placeholder="Votre mot de passe"
         secureTextEntry
         autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="current-password"
+        returnKeyType="go"
+        onSubmitEditing={handleLogin}
+        editable={!submitting}
         error={fieldErrors.password}
       />
 
@@ -94,22 +144,32 @@ export default function LoginScreen({ navigation }) {
         onPress={handleLogin}
         loading={submitting}
         style={styles.submitButton}
+        testID="login-submit"
       />
+
     </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
   submitButton: {
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
   },
+
   footerText: {
-    ...typography.body,
-    color: '#94A3B8',
+    ...typography.caption,
+    color: colors.textSecondary,
   },
+
+  footerButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+
   footerLink: {
-    ...typography.body,
-    color: '#2DD4BF',
+    ...typography.caption,
     fontWeight: '700',
+    color: colors.primary,
   },
 });

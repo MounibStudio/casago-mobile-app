@@ -15,6 +15,27 @@ import {
   typography,
 } from '../../theme';
 
+// Hauteur du rebord qui donne l'effet « bouton a presser »
+const EDGE = 4;
+
+// Separe les marges (appliquees au conteneur, sous le rebord)
+// des autres styles (appliques au bouton lui-meme).
+function splitStyle(style) {
+  const flat = StyleSheet.flatten(style) || {};
+  const outer = {};
+  const inner = {};
+
+  Object.keys(flat).forEach((key) => {
+    if (key.startsWith('margin')) {
+      outer[key] = flat[key];
+    } else {
+      inner[key] = flat[key];
+    }
+  });
+
+  return { outer, inner };
+}
+
 // Variantes du Design System Atlantic Blue
 const VARIANTS = {
   primary: {
@@ -22,6 +43,7 @@ const VARIANTS = {
     pressed: colors.primaryDark,
     border: colors.primary,
     text: colors.onPrimary,
+    edge: colors.primaryEdge,
   },
 
   secondary: {
@@ -29,6 +51,7 @@ const VARIANTS = {
     pressed: colors.darkBg,
     border: colors.secondary,
     text: colors.onDark,
+    edge: '#050E1C',
   },
 
   outline: {
@@ -43,6 +66,7 @@ const VARIANTS = {
     pressed: '#991B1B',
     border: colors.error,
     text: colors.surface,
+    edge: '#7F1D1D',
   },
 };
 
@@ -69,8 +93,22 @@ export default function CustomButton({
 
   const isInactive = disabled && !loading;
 
+  const hasEdge = Boolean(palette.edge) && !isInactive;
+
+  const { outer, inner } = splitStyle(style);
+
   return (
-    <View style={fullWidth && styles.fullWidth}>
+    <View
+      style={[
+        fullWidth && styles.fullWidth,
+        outer,
+        hasEdge && {
+          backgroundColor: palette.edge,
+          borderRadius: styles.base.borderRadius,
+          paddingBottom: EDGE,
+        },
+      ]}
+    >
       <Pressable
         testID={testID}
         accessibilityRole="button"
@@ -94,7 +132,14 @@ export default function CustomButton({
               backgroundColor: palette.pressed,
             },
 
-          style,
+          // Le bouton descend sur son rebord quand on appuie
+          pressed &&
+            !isDisabled &&
+            hasEdge && {
+              transform: [{ translateY: EDGE }],
+            },
+
+          inner,
 
           isInactive && styles.disabled,
         ]}
@@ -140,8 +185,8 @@ export default function CustomButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
-    borderRadius: radius.md,
+    minHeight: 54,
+    borderRadius: 18,
     borderWidth: 1,
 
     paddingVertical: spacing.ms,
@@ -165,6 +210,7 @@ const styles = StyleSheet.create({
 
   label: {
     ...typography.button,
+    fontWeight: '800',
     textAlign: 'center',
     flexShrink: 1,
   },

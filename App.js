@@ -16,7 +16,7 @@ export default function App() {
         <WeatherProvider>
           <NavigationContainer>
             <RootNavigator />
-            <StatusBar style="auto" />
+            <StatusBar style="light" />
           </NavigationContainer>
         </WeatherProvider>
       </AuthProvider>

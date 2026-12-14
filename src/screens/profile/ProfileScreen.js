@@ -20,6 +20,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '../../context/AuthContext';
+import FadeInView from '../../components/common/FadeInView';
 
 import {
   getItem,
@@ -140,12 +141,6 @@ function StatItem({ icon, value, label }) {
       accessible
       accessibilityLabel={`${label} : ${value}`}
     >
-      <Ionicons
-        name={icon}
-        size={20}
-        color={colors.primary}
-      />
-
       <Text style={styles.statValue}>
         {value}
       </Text>
@@ -562,8 +557,29 @@ export default function ProfileScreen() {
     >
       <View style={styles.inner}>
 
-        {/* 1. INFORMATIONS UTILISATEUR */}
+        {/* 1. CARTE CASAGO */}
+        <FadeInView delay={40} offset={24}>
         <View style={styles.profileCard}>
+          <Text
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.cardWatermark}
+          >
+            CASA
+          </Text>
+
+          <View style={styles.cardTop}>
+            <Text style={styles.cardBrand}>CasaGo</Text>
+
+            <View style={styles.sessionBadge}>
+              <View style={styles.statusDot} />
+
+              <Text style={styles.sessionText}>
+                Session active
+              </Text>
+            </View>
+          </View>
+
           <View style={styles.profileHeader}>
 
             <View style={styles.avatar}>
@@ -581,24 +597,21 @@ export default function ProfileScreen() {
               </Text>
 
               {user?.email ? (
-                <Text style={styles.profileEmail}>
+                <Text
+                  numberOfLines={1}
+                  style={styles.profileEmail}
+                >
                   {user.email}
                 </Text>
               ) : null}
-
-              <View style={styles.sessionBadge}>
-                <View style={styles.statusDot} />
-
-                <Text style={styles.sessionText}>
-                  Session locale active
-                </Text>
-              </View>
             </View>
 
           </View>
+        </View>
+        </FadeInView>
 
-          <View style={styles.profileDivider} />
-
+        {/* 2. CHIFFRES CLES */}
+        <FadeInView delay={120}>
           <View style={styles.statsRow}>
             <StatItem
               icon="star-outline"
@@ -618,7 +631,7 @@ export default function ProfileScreen() {
               label="Recherches"
             />
           </View>
-        </View>
+        </FadeInView>
 
         {/* MESSAGE DE CONFIRMATION */}
         {feedback ? (
@@ -658,7 +671,8 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
-        {/* 2. PREFERENCES DE MOBILITE */}
+        {/* 3. PREFERENCES DE MOBILITE */}
+        <FadeInView delay={200}>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text
@@ -688,8 +702,10 @@ export default function ProfileScreen() {
             ))}
           </View>
         </View>
+        </FadeInView>
 
-        {/* 3. STOCKAGE HORS-LIGNE */}
+        {/* 4. STOCKAGE HORS-LIGNE */}
+        <FadeInView delay={280}>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text
@@ -754,8 +770,9 @@ export default function ProfileScreen() {
             />
           </View>
         </View>
+        </FadeInView>
 
-        {/* 4. DECONNEXION */}
+        {/* 5. DECONNEXION */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Se déconnecter"
@@ -815,11 +832,36 @@ const styles = StyleSheet.create({
   // CARTE UTILISATEUR
 
   profileCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
+    backgroundColor: colors.deep,
+    borderRadius: 26,
+    padding: spacing.ml,
+    minHeight: 190,
+    justifyContent: 'space-between',
+    gap: spacing.lg,
+    overflow: 'hidden',
+  },
+
+  cardWatermark: {
+    position: 'absolute',
+    right: -8,
+    bottom: -30,
+    fontSize: 96,
+    fontWeight: '800',
+    letterSpacing: -5,
+    color: colors.deepRaised,
+  },
+
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+
+  cardBrand: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.onPrimary,
   },
 
   profileHeader: {
@@ -829,17 +871,18 @@ const styles = StyleSheet.create({
   },
 
   avatar: {
-    width: 64,
-    height: 64,
+    width: 56,
+    height: 56,
     borderRadius: radius.full,
-    backgroundColor: colors.primaryLight,
+    backgroundColor: colors.saffron,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   avatarText: {
-    ...typography.h1,
-    color: colors.primary,
+    ...typography.h2,
+    fontWeight: '800',
+    color: colors.deep,
   },
 
   profileIdentity: {
@@ -850,12 +893,13 @@ const styles = StyleSheet.create({
 
   profileName: {
     ...typography.h2,
-    color: colors.text,
+    fontWeight: '800',
+    color: colors.onPrimary,
   },
 
   profileEmail: {
     ...typography.caption,
-    color: colors.textSecondary,
+    color: colors.onDeepMuted,
   },
 
   sessionBadge: {
@@ -864,8 +908,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     maxWidth: '100%',
     gap: spacing.xs,
-    backgroundColor: colors.successLight,
-    paddingHorizontal: spacing.sm,
+    backgroundColor: colors.deepRaised,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs,
     borderRadius: radius.full,
   },
@@ -874,46 +918,44 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: radius.full,
-    backgroundColor: colors.success,
+    backgroundColor: colors.onDeepSuccess,
   },
 
   sessionText: {
     ...typography.caption,
-    color: colors.success,
+    color: colors.onDeepSuccess,
     fontWeight: '600',
     flexShrink: 1,
-  },
-
-  profileDivider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.lg,
   },
 
   // STATISTIQUES
 
   statsRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
+    gap: spacing.sm + 2,
   },
 
   statItem: {
     flex: 1,
-    alignItems: 'center',
-    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    padding: spacing.ms + 2,
+    gap: 2,
   },
 
   statValue: {
-    ...typography.h2,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '800',
+    letterSpacing: -1,
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
 
   statLabel: {
     ...typography.caption,
+    fontWeight: '600',
     color: colors.textSecondary,
-    textAlign: 'center',
   },
 
   // TITRES DES SECTIONS
@@ -928,6 +970,7 @@ const styles = StyleSheet.create({
 
   sectionTitle: {
     ...typography.h3,
+    fontWeight: '800',
     color: colors.text,
   },
 
@@ -951,9 +994,9 @@ const styles = StyleSheet.create({
 
     backgroundColor: colors.surface,
 
-    borderRadius: radius.md,
+    borderRadius: 20,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: colors.surface,
 
     padding: spacing.ms,
     minHeight: 100,
@@ -1006,9 +1049,7 @@ const styles = StyleSheet.create({
 
   storageCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 22,
     paddingHorizontal: spacing.md,
   },
 
@@ -1090,13 +1131,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
 
-    minHeight: 52,
+    minHeight: 56,
     padding: spacing.ms,
 
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    borderRadius: radius.md,
+    borderRadius: 22,
   },
 
   logoutPressed: {
@@ -1105,6 +1144,7 @@ const styles = StyleSheet.create({
 
   logoutText: {
     ...typography.button,
+    fontWeight: '800',
     color: colors.error,
     flexShrink: 1,
   },

@@ -14,6 +14,14 @@ export const colors = {
   darkBg: '#10213D',
   darkGradientEnd: '#1E3A5F',
 
+  // Nouveau design : surfaces profondes et accents
+  deep: '#0B1F3A',
+  deepRaised: '#13294A',
+  onDeepMuted: '#C9D6EA',
+  onDeepSuccess: '#8FE0C3',
+  primaryEdge: '#0E3D8F',
+  saffron: '#E8A317',
+
   // Actions principales
   accent: '#1554C0',
   accentDark: '#103D91',

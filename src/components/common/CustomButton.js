@@ -1,32 +1,54 @@
-import React, { useRef } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../../theme';
 
+import React from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+} from '../../theme';
+
+// Variantes du Design System Atlantic Blue
 const VARIANTS = {
   primary: {
-    background: colors.accent,
-    border: colors.accent,
-    text: colors.surface,
-  },
-  secondary: {
     background: colors.primary,
+    pressed: colors.primaryDark,
     border: colors.primary,
-    text: colors.surface,
+    text: colors.onPrimary,
   },
+
+  secondary: {
+    background: colors.secondary,
+    pressed: colors.darkBg,
+    border: colors.secondary,
+    text: colors.onDark,
+  },
+
   outline: {
     background: 'transparent',
-    border: colors.accent,
-    text: colors.accent,
+    pressed: colors.primaryLight,
+    border: colors.primary,
+    text: colors.primary,
   },
+
   danger: {
     background: colors.error,
+    pressed: '#991B1B',
     border: colors.error,
     text: colors.surface,
   },
 };
 
 /**
- * Bouton principal animé de CasaGo.
+ * Bouton reutilisable CasaGo.
+ * Design System : Atlantic Blue.
  */
 export default function CustomButton({
   title,
@@ -40,87 +62,125 @@ export default function CustomButton({
   textStyle,
   testID,
 }) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const palette = VARIANTS[variant] || VARIANTS.primary;
+  const palette =
+    VARIANTS[variant] || VARIANTS.primary;
+
   const isDisabled = disabled || loading;
 
-  const animateTo = (toValue) => {
-    Animated.spring(scale, {
-      toValue,
-      useNativeDriver: true,
-      speed: 30,
-      bounciness: 4,
-    }).start();
-  };
+  const isInactive = disabled && !loading;
 
   return (
-    <Animated.View style={[{ transform: [{ scale }] }, fullWidth && styles.fullWidth]}>
+    <View style={fullWidth && styles.fullWidth}>
       <Pressable
         testID={testID}
         accessibilityRole="button"
-        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        accessibilityLabel={title}
+        accessibilityState={{
+          disabled: isDisabled,
+          busy: loading,
+        }}
         disabled={isDisabled}
         onPress={onPress}
-        onPressIn={() => !isDisabled && animateTo(0.97)}
-        onPressOut={() => animateTo(1)}
         style={({ pressed }) => [
           styles.base,
-          { backgroundColor: palette.background, borderColor: palette.border },
-          variant !== 'outline' && styles.shadow,
-          pressed && !isDisabled && styles.pressed,
-          isDisabled && styles.disabled,
+
+          {
+            backgroundColor: palette.background,
+            borderColor: palette.border,
+          },
+
+          pressed &&
+            !isDisabled && {
+              backgroundColor: palette.pressed,
+            },
+
           style,
+
+          isInactive && styles.disabled,
         ]}
       >
-        {loading ? (
-          <ActivityIndicator color={palette.text} />
-        ) : (
-          <View style={styles.content}>
-            {icon}
-            <Text style={[styles.label, { color: palette.text }, textStyle]} numberOfLines={1}>
-              {title}
-            </Text>
+        <View
+          style={[
+            styles.content,
+            loading && styles.hiddenContent,
+          ]}
+        >
+          {icon}
+
+          <Text
+            style={[
+              styles.label,
+              {
+                color: isInactive
+                  ? colors.textMuted
+                  : palette.text,
+              },
+              textStyle,
+            ]}
+          >
+            {title}
+          </Text>
+        </View>
+
+        {loading && (
+          <View
+            pointerEvents="none"
+            style={styles.loadingOverlay}
+          >
+            <ActivityIndicator
+              size="small"
+              color={palette.text}
+            />
           </View>
         )}
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 50,
+    minHeight: 52,
     borderRadius: radius.md,
-    borderWidth: 1.5,
-    paddingVertical: spacing.sm + 4,
-    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+
+    paddingVertical: spacing.ms,
+    paddingHorizontal: spacing.lg,
+
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shadow: {
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
-    elevation: 3,
-  },
+
   fullWidth: {
     alignSelf: 'stretch',
   },
+
   content: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+    maxWidth: '100%',
   },
+
   label: {
     ...typography.button,
     textAlign: 'center',
+    flexShrink: 1,
   },
-  pressed: {
-    opacity: 0.9,
-  },
+
   disabled: {
-    opacity: 0.5,
+    backgroundColor: colors.border,
+    borderColor: colors.border,
+  },
+
+  hiddenContent: {
+    opacity: 0,
+  },
+
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

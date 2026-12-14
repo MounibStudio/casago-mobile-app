@@ -17,7 +17,8 @@ const Stack = createNativeStackNavigator();
 const STACK_SCREEN_OPTIONS = {
   headerStyle: { backgroundColor: colors.primary },
   headerTintColor: colors.surface,
-  headerTitleStyle: { fontWeight: '600' },
+  headerTitleStyle: { fontWeight: '700' },
+  headerShadowVisible: false,
 };
 
 const TAB_ICONS = {
@@ -51,16 +52,28 @@ const SearchStack = createTabStack('SearchRoute', SearchRouteScreen, 'Itinérair
 const LinesStack = createTabStack('LinesStops', LinesStopsScreen, 'Lignes & Arrêts');
 const FavoritesStack = createTabStack('Favorites', FavoritesScreen, 'Favoris');
 
-export default function MainTabNavigator({ onDemoLogout }) {
+export default function MainTabNavigator() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+          marginBottom: 4,
+        },
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
+          height: 62,
+          paddingTop: 6,
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: -3 },
+          shadowOpacity: 0.06,
+          shadowRadius: 8,
+          elevation: 8,
         },
         tabBarIcon: ({ focused, color, size }) => {
           const [activeIcon, inactiveIcon] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
@@ -74,14 +87,13 @@ export default function MainTabNavigator({ onDemoLogout }) {
       <Tab.Screen name="FavorisTab" component={FavoritesStack} options={{ title: 'Favoris' }} />
       <Tab.Screen
         name="ProfilTab"
+        component={ProfileScreen}
         options={{
           title: 'Profil',
           headerShown: true,
           ...STACK_SCREEN_OPTIONS,
         }}
-      >
-        {(props) => <ProfileScreen {...props} onDemoLogout={onDemoLogout} />}
-      </Tab.Screen>
+      />
     </Tab.Navigator>
   );
 }

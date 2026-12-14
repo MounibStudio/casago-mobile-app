@@ -1,26 +1,22 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef } from 'react';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../theme';
 
-/**
- * Variantes de couleur disponibles pour `CustomButton`.
- * `outline` est transparent avec une bordure, les autres sont pleins.
- */
 const VARIANTS = {
   primary: {
-    background: colors.primary,
-    border: colors.primary,
-    text: colors.surface,
-  },
-  secondary: {
     background: colors.accent,
     border: colors.accent,
     text: colors.surface,
   },
+  secondary: {
+    background: colors.primary,
+    border: colors.primary,
+    text: colors.surface,
+  },
   outline: {
     background: 'transparent',
-    border: colors.primary,
-    text: colors.primary,
+    border: colors.accent,
+    text: colors.accent,
   },
   danger: {
     background: colors.error,
@@ -30,16 +26,7 @@ const VARIANTS = {
 };
 
 /**
- * Bouton principal de CasaGo (connexion, recherche, actions des écrans).
- *
- * @param {object} props
- * @param {string} props.title Libellé du bouton
- * @param {() => void} props.onPress Callback du clic
- * @param {boolean} [props.loading] Affiche un spinner et désactive le bouton
- * @param {boolean} [props.disabled] Désactive le bouton
- * @param {'primary'|'secondary'|'outline'|'danger'} [props.variant]
- * @param {React.ReactNode} [props.icon] Icône affichée avant le libellé
- * @param {boolean} [props.fullWidth] Occupe toute la largeur disponible
+ * Bouton principal animé de CasaGo.
  */
 export default function CustomButton({
   title,
@@ -53,48 +40,69 @@ export default function CustomButton({
   textStyle,
   testID,
 }) {
+  const scale = useRef(new Animated.Value(1)).current;
   const palette = VARIANTS[variant] || VARIANTS.primary;
   const isDisabled = disabled || loading;
 
+  const animateTo = (toValue) => {
+    Animated.spring(scale, {
+      toValue,
+      useNativeDriver: true,
+      speed: 30,
+      bounciness: 4,
+    }).start();
+  };
+
   return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      disabled={isDisabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.base,
-        { backgroundColor: palette.background, borderColor: palette.border },
-        fullWidth && styles.fullWidth,
-        pressed && !isDisabled && styles.pressed,
-        isDisabled && styles.disabled,
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={palette.text} />
-      ) : (
-        <View style={styles.content}>
-          {icon}
-          <Text style={[styles.label, { color: palette.text }, textStyle]} numberOfLines={1}>
-            {title}
-          </Text>
-        </View>
-      )}
-    </Pressable>
+    <Animated.View style={[{ transform: [{ scale }] }, fullWidth && styles.fullWidth]}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        disabled={isDisabled}
+        onPress={onPress}
+        onPressIn={() => !isDisabled && animateTo(0.97)}
+        onPressOut={() => animateTo(1)}
+        style={({ pressed }) => [
+          styles.base,
+          { backgroundColor: palette.background, borderColor: palette.border },
+          variant !== 'outline' && styles.shadow,
+          pressed && !isDisabled && styles.pressed,
+          isDisabled && styles.disabled,
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={palette.text} />
+        ) : (
+          <View style={styles.content}>
+            {icon}
+            <Text style={[styles.label, { color: palette.text }, textStyle]} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 50,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     paddingVertical: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  shadow: {
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 3,
   },
   fullWidth: {
     alignSelf: 'stretch',
@@ -110,7 +118,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.9,
   },
   disabled: {
     opacity: 0.5,

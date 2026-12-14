@@ -1,4 +1,11 @@
-import React, { useCallback, useState } from 'react';
+
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
 import {
   Alert,
   Platform,
@@ -8,179 +15,502 @@ import {
   Text,
   View,
 } from 'react-native';
+
 import { useFocusEffect } from '@react-navigation/native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, {
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
 
 import { useAuth } from '../../context/AuthContext';
-import { getItem, removeItem, setItem } from '../../services/storageService';
-import { STORAGE_KEYS } from '../../utils/constants';
-import { colors, radius, shadows, spacing, typography } from '../../theme';
 
+import {
+  getItem,
+  removeItem,
+  setItem,
+} from '../../services/storageService';
+
+import {
+  STORAGE_KEYS,
+  CACHE_DURATIONS,
+} from '../../utils/constants';
+
+import {
+  colors,
+  radius,
+  spacing,
+  typography,
+} from '../../theme';
+
+// Modes de transport disponibles
 const MOBILITY_MODES = [
-  { id: 'Tramway', label: 'Tramway', icon: 'train-outline', tint: colors.transport.tramway },
-  { id: 'Busway', label: 'Busway', icon: 'bus-outline', tint: colors.transport.busway },
-  { id: 'Bus', label: 'Bus', icon: 'bus', tint: colors.transport.bus },
-  { id: 'Multimodale', label: 'Multimodale', icon: 'git-branch-outline', tint: colors.accent },
+  {
+    id: 'Tramway',
+    label: 'Tramway',
+    icon: 'train-outline',
+    tint: colors.transport.tramway,
+    background: '#FCE7EF',
+  },
+  {
+    id: 'Busway',
+    label: 'Busway',
+    icon: 'bus-outline',
+    tint: colors.warningDark,
+    background: colors.warningLight,
+  },
+  {
+    id: 'Bus',
+    label: 'Bus',
+    icon: 'bus',
+    tint: colors.success,
+    background: colors.successLight,
+  },
+  {
+    id: 'Multimodale',
+    label: 'Multimodale',
+    icon: 'git-branch-outline',
+    tint: colors.primary,
+    background: colors.primaryLight,
+  },
 ];
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
+// Recuperer les initiales de l'utilisateur
 function getInitials(fullName) {
-  if (!fullName) return 'CG';
-  return String(fullName)
-    .trim()
+  const name = String(fullName || '').trim();
+
+  if (!name) return 'CG';
+
+  return name
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || '')
     .join('');
 }
 
+// Afficher l'etat du cache meteo
 function formatWeatherStatus(weatherCache) {
-  const timestamp = weatherCache?.cachedAt || weatherCache?.updatedAt || weatherCache?.timestamp;
+  const timestamp =
+    weatherCache?.cachedAt ||
+    weatherCache?.updatedAt ||
+    weatherCache?.timestamp;
+
   if (!weatherCache || !timestamp) {
-    return 'Aucun cache enregistré';
+    return {
+      text: 'Aucun cache enregistré',
+      color: colors.textSecondary,
+    };
   }
+
   const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    return 'Cache disponible hors-ligne';
+  const age = Date.now() - date.getTime();
+
+  if (
+    Number.isNaN(date.getTime()) ||
+    age < 0
+  ) {
+    return {
+      text: 'Horodatage indisponible',
+      color: colors.textSecondary,
+    };
   }
-  const timeStr = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return `En cache (màj à ${timeStr})`;
+
+  if (age >= CACHE_DURATIONS.WEATHER) {
+    return {
+      text: 'Cache expiré — actualisation nécessaire',
+      color: colors.warningDark,
+    };
+  }
+
+  const time = date.toLocaleTimeString(
+    'fr-FR',
+    {
+      hour: '2-digit',
+      minute: '2-digit',
+    }
+  );
+
+  return {
+    text: `En cache · Actualisé à ${time}`,
+    color: colors.success,
+  };
 }
 
-/**
- * Bouton tactile avec rebond Reanimated (withSpring).
- */
-function SpringPressable({ onPress, style, children, disabled = false }) {
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
+// Composant des statistiques
+function StatItem({ icon, value, label }) {
   return (
-    <AnimatedPressable
-      disabled={disabled}
-      onPress={onPress}
-      onPressIn={() => {
-        if (!disabled) scale.value = withSpring(0.96, { damping: 14, stiffness: 280 });
-      }}
-      onPressOut={() => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 280 });
-      }}
-      style={[animatedStyle, style]}
+    <View
+      style={styles.statItem}
+      accessible
+      accessibilityLabel={`${label} : ${value}`}
     >
-      {children}
-    </AnimatedPressable>
+      <Ionicons
+        name={icon}
+        size={20}
+        color={colors.primary}
+      />
+
+      <Text style={styles.statValue}>
+        {value}
+      </Text>
+
+      <Text style={styles.statLabel}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
-/**
- * Pill interactive pour choisir le mode de transport favori.
- */
-function MobilityChip({ item, selected, onSelect }) {
+// Composant de preference de mobilite
+function MobilityOption({
+  item,
+  selected,
+  onSelect,
+  disabled,
+}) {
   return (
-    <SpringPressable
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={item.label}
+      accessibilityState={{
+        selected,
+        disabled,
+      }}
+      disabled={disabled}
       onPress={() => onSelect(item.id)}
-      style={[
-        styles.chip,
-        selected && {
-          backgroundColor: colors.primary,
-          borderColor: colors.primary,
-          ...shadows.sm,
-        },
+      style={({ pressed }) => [
+        styles.mobilityOption,
+
+        selected &&
+          styles.mobilityOptionSelected,
+
+        pressed &&
+          styles.pressed,
+
+        disabled &&
+          styles.optionDisabled,
       ]}
     >
+      <View style={styles.mobilityTop}>
+        <View
+          style={[
+            styles.mobilityIcon,
+            {
+              backgroundColor:
+                item.background,
+            },
+          ]}
+        >
+          <Ionicons
+            name={item.icon}
+            size={22}
+            color={item.tint}
+          />
+        </View>
+
+        {selected ? (
+          <Ionicons
+            name="checkmark-circle"
+            size={20}
+            color={colors.primary}
+          />
+        ) : (
+          <View style={styles.radioCircle} />
+        )}
+      </View>
+
+      <Text
+        style={[
+          styles.mobilityLabel,
+          selected &&
+            styles.mobilityLabelSelected,
+        ]}
+      >
+        {item.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// Composant reutilisable des lignes de stockage
+function StorageRow({
+  icon,
+  iconColor = colors.primary,
+  iconBackground = colors.primaryLight,
+  title,
+  subtitle,
+  subtitleColor = colors.textSecondary,
+  onPress,
+  disabled = false,
+}) {
+  const content = (
+    <>
       <View
         style={[
-          styles.chipIconWrap,
-          { backgroundColor: selected ? 'rgba(255,255,255,0.14)' : `${item.tint}18` },
+          styles.storageIcon,
+          {
+            backgroundColor:
+              iconBackground,
+          },
         ]}
       >
         <Ionicons
-          name={item.icon}
-          size={16}
-          color={selected ? colors.accent : item.tint}
+          name={icon}
+          size={21}
+          color={iconColor}
         />
       </View>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-        {item.label}
-      </Text>
-    </SpringPressable>
+
+      <View style={styles.storageText}>
+        <Text style={styles.storageTitle}>
+          {title}
+        </Text>
+
+        <Text
+          style={[
+            styles.storageSubtitle,
+            { color: subtitleColor },
+          ]}
+        >
+          {subtitle}
+        </Text>
+      </View>
+
+      {onPress && !disabled ? (
+        <Ionicons
+          name="chevron-forward"
+          size={18}
+          color={colors.textSecondary}
+        />
+      ) : null}
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint={subtitle}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.storageRow,
+
+          pressed && styles.pressed,
+
+          disabled &&
+            styles.storageDisabled,
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={styles.storageRow}>
+      {content}
+    </View>
   );
 }
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
 
-  const [preferredMode, setPreferredMode] = useState('Multimodale');
+  const [preferredMode, setPreferredMode] =
+    useState('Multimodale');
+
   const [stats, setStats] = useState({
     linesCount: 0,
     routesCount: 0,
     searchesCount: 0,
     weatherCache: null,
   });
-  const [feedback, setFeedback] = useState('');
 
+  const [feedback, setFeedback] =
+    useState(null);
+
+  const [savingPreference, setSavingPreference] =
+    useState(false);
+
+  const feedbackTimer = useRef(null);
+
+  // Nettoyer le timer lorsque l'ecran est demonte
+  useEffect(() => {
+    return () => {
+      clearTimeout(feedbackTimer.current);
+    };
+  }, []);
+
+  // Charger les donnees a chaque ouverture du profil
   useFocusEffect(
     useCallback(() => {
       let isActive = true;
 
       const loadProfileData = async () => {
-        const [pref, favLines, favRoutes, searches, weatherCache] = await Promise.all([
-          getItem(STORAGE_KEYS.PREFERENCES, { mode: 'Multimodale' }),
-          getItem(STORAGE_KEYS.FAVORITE_LINES, []),
-          getItem(STORAGE_KEYS.FAVORITE_ROUTES, []),
-          getItem(STORAGE_KEYS.RECENT_SEARCHES, []),
-          getItem(STORAGE_KEYS.WEATHER_CACHE, null),
+        const [
+          preferences,
+          favoriteLines,
+          favoriteRoutes,
+          searches,
+          weatherCache,
+        ] = await Promise.all([
+          getItem(
+            STORAGE_KEYS.PREFERENCES,
+            { mode: 'Multimodale' }
+          ),
+
+          getItem(
+            STORAGE_KEYS.FAVORITE_LINES,
+            []
+          ),
+
+          getItem(
+            STORAGE_KEYS.FAVORITE_ROUTES,
+            []
+          ),
+
+          getItem(
+            STORAGE_KEYS.RECENT_SEARCHES,
+            []
+          ),
+
+          getItem(
+            STORAGE_KEYS.WEATHER_CACHE,
+            null
+          ),
         ]);
 
         if (!isActive) return;
 
-        const savedMode = typeof pref === 'string' ? pref : pref?.mode || 'Multimodale';
-        setPreferredMode(savedMode);
+        const savedMode =
+          typeof preferences === 'string'
+            ? preferences
+            : preferences?.mode;
+
+        const validMode =
+          MOBILITY_MODES.some(
+            (item) => item.id === savedMode
+          );
+
+        setPreferredMode(
+          validMode
+            ? savedMode
+            : 'Multimodale'
+        );
+
         setStats({
-          linesCount: Array.isArray(favLines) ? favLines.length : 0,
-          routesCount: Array.isArray(favRoutes) ? favRoutes.length : 0,
-          searchesCount: Array.isArray(searches) ? searches.length : 0,
+          linesCount:
+            Array.isArray(favoriteLines)
+              ? favoriteLines.length
+              : 0,
+
+          routesCount:
+            Array.isArray(favoriteRoutes)
+              ? favoriteRoutes.length
+              : 0,
+
+          searchesCount:
+            Array.isArray(searches)
+              ? searches.length
+              : 0,
+
           weatherCache,
         });
       };
 
       loadProfileData();
+
       return () => {
         isActive = false;
       };
     }, [])
   );
 
-  const showFeedback = (text) => {
-    setFeedback(text);
-    setTimeout(() => {
-      setFeedback((prev) => (prev === text ? '' : prev));
-    }, 2500);
+  // Afficher un message temporaire
+  const showFeedback = (
+    message,
+    type = 'success'
+  ) => {
+    clearTimeout(feedbackTimer.current);
+
+    setFeedback({ message, type });
+
+    feedbackTimer.current = setTimeout(
+      () => setFeedback(null),
+      2500
+    );
   };
 
+  // Enregistrer le transport prefere
   const handleSelectMode = async (mode) => {
-    setPreferredMode(mode);
-    await setItem(STORAGE_KEYS.PREFERENCES, { mode, updatedAt: new Date().toISOString() });
-    showFeedback(`Mode favori : ${mode}`);
+    if (
+      savingPreference ||
+      mode === preferredMode
+    ) {
+      return;
+    }
+
+    setSavingPreference(true);
+
+    try {
+      const saved = await setItem(
+        STORAGE_KEYS.PREFERENCES,
+        {
+          mode,
+          updatedAt:
+            new Date().toISOString(),
+        }
+      );
+
+      if (!saved) {
+        showFeedback(
+          'Impossible d’enregistrer la préférence.',
+          'error'
+        );
+
+        return;
+      }
+
+      setPreferredMode(mode);
+
+      showFeedback(
+        `Mode favori : ${mode}`
+      );
+    } catch {
+      showFeedback(
+        'Impossible d’enregistrer la préférence.',
+        'error'
+      );
+    } finally {
+      setSavingPreference(false);
+    }
   };
 
+  // Vider uniquement l'historique des recherches
   const handleClearHistory = async () => {
-    await removeItem(STORAGE_KEYS.RECENT_SEARCHES);
-    setStats((prev) => ({ ...prev, searchesCount: 0 }));
-    showFeedback('Historique de recherche vidé');
+    const removed = await removeItem(
+      STORAGE_KEYS.RECENT_SEARCHES
+    );
+
+    if (!removed) {
+      showFeedback(
+        'Impossible de vider l’historique.',
+        'error'
+      );
+
+      return;
+    }
+
+    setStats((previous) => ({
+      ...previous,
+      searchesCount: 0,
+    }));
+
+    showFeedback(
+      'Historique de recherche vidé'
+    );
   };
 
+  // Confirmation avant deconnexion
   const confirmLogout = () => {
     const message =
       'Voulez-vous vraiment vous déconnecter ? Vos trajets et lignes favoris seront conservés.';
@@ -189,164 +519,276 @@ export default function ProfileScreen() {
       if (window.confirm(message)) {
         logout();
       }
+
       return;
     }
 
-    Alert.alert('Déconnexion', message, [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Se déconnecter', style: 'destructive', onPress: logout },
-    ]);
+    Alert.alert(
+      'Déconnexion',
+      message,
+      [
+        {
+          text: 'Annuler',
+          style: 'cancel',
+        },
+        {
+          text: 'Se déconnecter',
+          style: 'destructive',
+          onPress: logout,
+        },
+      ]
+    );
   };
 
-  const totalFavorites = stats.linesCount + stats.routesCount;
+  const totalFavorites =
+    stats.linesCount +
+    stats.routesCount;
+
+  const weatherStatus =
+    formatWeatherStatus(
+      stats.weatherCache
+    );
+
+  const hasFeedbackError =
+    feedback?.type === 'error';
 
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={
+        styles.scrollContent
+      }
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.inner}>
-        {/* 1. HERO CARD IMMERSIVE */}
-        <Animated.View entering={FadeInDown.duration(400).springify()}>
-          <LinearGradient
-            colors={[colors.darkBg, colors.darkGradientEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroCard}
-          >
-            <View style={styles.avatarRing}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{getInitials(user?.fullName)}</Text>
-              </View>
+
+        {/* 1. INFORMATIONS UTILISATEUR */}
+        <View style={styles.profileCard}>
+          <View style={styles.profileHeader}>
+
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {getInitials(user?.fullName)}
+              </Text>
             </View>
 
-            <Text style={styles.heroName}>{user?.fullName || 'Voyageur CasaGo'}</Text>
-            <Text style={styles.heroEmail}>{user?.email || ''}</Text>
+            <View style={styles.profileIdentity}>
+              <Text style={styles.profileName}>
+                {
+                  user?.fullName ||
+                  'Voyageur CasaGo'
+                }
+              </Text>
 
-            <View style={styles.glassBadgeWrap}>
-              <BlurView intensity={28} tint="dark" style={styles.glassBadge}>
+              {user?.email ? (
+                <Text style={styles.profileEmail}>
+                  {user.email}
+                </Text>
+              ) : null}
+
+              <View style={styles.sessionBadge}>
                 <View style={styles.statusDot} />
-                <Text style={styles.glassBadgeText}>Session locale active</Text>
-              </BlurView>
-            </View>
 
-            <View style={styles.heroStatsRow}>
-              <View style={styles.heroStatItem}>
-                <Text style={styles.heroStatValue}>{totalFavorites}</Text>
-                <Text style={styles.heroStatLabel}>Favoris hors-ligne</Text>
-              </View>
-              <View style={styles.heroStatDivider} />
-              <View style={styles.heroStatItem}>
-                <Text style={styles.heroStatValue}>{stats.linesCount}</Text>
-                <Text style={styles.heroStatLabel}>Lignes</Text>
-              </View>
-              <View style={styles.heroStatDivider} />
-              <View style={styles.heroStatItem}>
-                <Text style={styles.heroStatValue}>{stats.searchesCount}</Text>
-                <Text style={styles.heroStatLabel}>Recherches</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </Animated.View>
-
-        {feedback ? (
-          <Animated.View entering={FadeInDown.duration(250)} style={styles.toast}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.accent} />
-            <Text style={styles.toastText}>{feedback}</Text>
-          </Animated.View>
-        ) : null}
-
-        {/* 2. PRÉFÉRENCE DE MOBILITÉ */}
-        <Animated.View
-          entering={FadeInDown.delay(90).duration(400).springify()}
-          style={styles.section}
-        >
-          <Text style={styles.sectionTitle}>Préférence de mobilité</Text>
-          <View style={styles.card}>
-            <Text style={styles.cardDescription}>
-              Mode privilégié pour vos déplacements à Casablanca
-            </Text>
-            <View style={styles.chipsGrid}>
-              {MOBILITY_MODES.map((item) => (
-                <MobilityChip
-                  key={item.id}
-                  item={item}
-                  selected={preferredMode === item.id}
-                  onSelect={handleSelectMode}
-                />
-              ))}
-            </View>
-          </View>
-        </Animated.View>
-
-        {/* 3. STOCKAGE & MODE HORS-LIGNE */}
-        <Animated.View
-          entering={FadeInDown.delay(180).duration(400).springify()}
-          style={styles.section}
-        >
-          <Text style={styles.sectionTitle}>Stockage & Mode Hors-Ligne</Text>
-          <View style={styles.card}>
-            <View style={styles.row}>
-              <View style={[styles.rowIconBox, { backgroundColor: '#E0F2FE' }]}>
-                <Ionicons name="cloud-offline-outline" size={20} color="#0284C7" />
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Cache météo Casablanca</Text>
-                <Text style={styles.rowSubtitle}>{formatWeatherStatus(stats.weatherCache)}</Text>
-              </View>
-            </View>
-
-            <View style={styles.rowDivider} />
-
-            <View style={styles.row}>
-              <View style={[styles.rowIconBox, { backgroundColor: '#FEF3C7' }]}>
-                <Ionicons name="star" size={20} color="#F59E0B" />
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Favoris enregistrés</Text>
-                <Text style={styles.rowSubtitle}>
-                  {stats.linesCount} ligne{stats.linesCount > 1 ? 's' : ''} · {stats.routesCount}{' '}
-                  trajet{stats.routesCount > 1 ? 's' : ''} (conservés hors-ligne)
+                <Text style={styles.sessionText}>
+                  Session locale active
                 </Text>
               </View>
             </View>
 
-            <View style={styles.rowDivider} />
+          </View>
 
-            <SpringPressable
-              onPress={handleClearHistory}
-              disabled={stats.searchesCount === 0}
+          <View style={styles.profileDivider} />
+
+          <View style={styles.statsRow}>
+            <StatItem
+              icon="star-outline"
+              value={totalFavorites}
+              label="Favoris"
+            />
+
+            <StatItem
+              icon="bus-outline"
+              value={stats.linesCount}
+              label="Lignes"
+            />
+
+            <StatItem
+              icon="search-outline"
+              value={stats.searchesCount}
+              label="Recherches"
+            />
+          </View>
+        </View>
+
+        {/* MESSAGE DE CONFIRMATION */}
+        {feedback ? (
+          <View
+            style={[
+              styles.feedback,
+
+              hasFeedbackError &&
+                styles.feedbackError,
+            ]}
+          >
+            <Ionicons
+              name={
+                hasFeedbackError
+                  ? 'alert-circle-outline'
+                  : 'checkmark-circle'
+              }
+              size={21}
+              color={
+                hasFeedbackError
+                  ? colors.error
+                  : colors.success
+              }
+            />
+
+            <Text
+              accessibilityLiveRegion="polite"
               style={[
-                styles.clearHistoryBtn,
-                stats.searchesCount === 0 && styles.clearHistoryBtnDisabled,
+                styles.feedbackText,
+
+                hasFeedbackError &&
+                  styles.feedbackErrorText,
               ]}
             >
-              <View style={styles.clearHistoryLeft}>
-                <View style={[styles.rowIconBox, { backgroundColor: '#F1F5F9' }]}>
-                  <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
-                </View>
-                <View style={styles.rowText}>
-                  <Text style={styles.rowTitle}>Vider l'historique de recherche</Text>
-                  <Text style={styles.rowSubtitle}>
-                    {stats.searchesCount > 0
-                      ? `${stats.searchesCount} recherche(s) en mémoire`
-                      : 'Historique déjà vide'}
-                  </Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-            </SpringPressable>
+              {feedback.message}
+            </Text>
           </View>
-        </Animated.View>
+        ) : null}
 
-        {/* 4. DÉCONNEXION */}
-        <Animated.View entering={FadeInDown.delay(260).duration(400).springify()}>
-          <SpringPressable onPress={confirmLogout} style={styles.logoutCard}>
-            <Ionicons name="log-out-outline" size={20} color={colors.error} />
-            <Text style={styles.logoutText}>Se déconnecter</Text>
-          </SpringPressable>
-        </Animated.View>
+        {/* 2. PREFERENCES DE MOBILITE */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text
+              accessibilityRole="header"
+              style={styles.sectionTitle}
+            >
+              Préférences de mobilité
+            </Text>
+
+            <Text style={styles.sectionDescription}>
+              Choisissez votre transport préféré
+              pour vos déplacements à Casablanca.
+            </Text>
+          </View>
+
+          <View style={styles.mobilityGrid}>
+            {MOBILITY_MODES.map((item) => (
+              <MobilityOption
+                key={item.id}
+                item={item}
+                selected={
+                  preferredMode === item.id
+                }
+                onSelect={handleSelectMode}
+                disabled={savingPreference}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* 3. STOCKAGE HORS-LIGNE */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text
+              accessibilityRole="header"
+              style={styles.sectionTitle}
+            >
+              Stockage hors-ligne
+            </Text>
+
+            <Text style={styles.sectionDescription}>
+              Retrouvez vos données enregistrées
+              sur cet appareil.
+            </Text>
+          </View>
+
+          <View style={styles.storageCard}>
+            <StorageRow
+              icon="cloud-outline"
+              title="Cache météo Casablanca"
+              subtitle={weatherStatus.text}
+              subtitleColor={
+                weatherStatus.color
+              }
+            />
+
+            <View style={styles.rowDivider} />
+
+            <StorageRow
+              icon="star"
+              iconColor={colors.warningDark}
+              iconBackground={colors.warningLight}
+              title="Favoris enregistrés"
+              subtitle={
+                `${stats.linesCount} ligne${
+                  stats.linesCount > 1
+                    ? 's'
+                    : ''
+                } · ${stats.routesCount} trajet${
+                  stats.routesCount > 1
+                    ? 's'
+                    : ''
+                }`
+              }
+            />
+
+            <View style={styles.rowDivider} />
+
+            <StorageRow
+              icon="trash-outline"
+              iconColor={colors.textSecondary}
+              iconBackground={colors.surfaceMuted}
+              title="Vider l’historique de recherche"
+              subtitle={
+                stats.searchesCount > 0
+                  ? `${stats.searchesCount} recherche(s) enregistrée(s)`
+                  : 'Historique déjà vide'
+              }
+              disabled={
+                stats.searchesCount === 0
+              }
+              onPress={handleClearHistory}
+            />
+          </View>
+        </View>
+
+        {/* 4. DECONNEXION */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Se déconnecter"
+          onPress={confirmLogout}
+          style={({ pressed }) => [
+            styles.logoutButton,
+
+            pressed &&
+              styles.logoutPressed,
+          ]}
+        >
+          <Ionicons
+            name="log-out-outline"
+            size={22}
+            color={colors.error}
+          />
+
+          <Text style={styles.logoutText}>
+            Se déconnecter
+          </Text>
+        </Pressable>
+
+        {/* Signature CasaGo */}
+        <View style={styles.footer}>
+          <Text style={styles.footerBrand}>
+            CasaGo.
+          </Text>
+
+          <Text style={styles.footerText}>
+            Votre ville, à votre rythme.
+          </Text>
+        </View>
+
       </View>
     </ScrollView>
   );
@@ -357,233 +799,336 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+
   scrollContent: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
   },
+
   inner: {
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
     gap: spacing.lg,
   },
-  heroCard: {
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    alignItems: 'center',
-    ...shadows.lg,
-  },
-  avatarRing: {
-    padding: 4,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    backgroundColor: 'rgba(0, 184, 132, 0.15)',
-    marginBottom: spacing.md,
-    ...shadows.accentGlow,
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.full,
-    backgroundColor: colors.indigo,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    ...typography.h1,
-    color: colors.surface,
-  },
-  heroName: {
-    ...typography.h2,
-    color: colors.surface,
-    textAlign: 'center',
-  },
-  heroEmail: {
-    ...typography.caption,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  glassBadgeWrap: {
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    marginTop: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-  },
-  glassBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    backgroundColor: colors.glassBg,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  glassBadgeText: {
-    ...typography.label,
-    color: colors.surface,
-  },
-  heroStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  heroStatItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  heroStatValue: {
-    ...typography.h2,
-    color: colors.surface,
-  },
-  heroStatLabel: {
-    ...typography.caption,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  heroStatDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primaryLight,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 184, 132, 0.35)',
-  },
-  toastText: {
-    ...typography.caption,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  section: {
-    gap: spacing.sm,
-  },
-  sectionTitle: {
-    ...typography.label,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    marginLeft: spacing.xs,
-  },
-  card: {
+
+  // CARTE UTILISATEUR
+
+  profileCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    ...shadows.md,
   },
-  cardDescription: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-  chipsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md - 2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
-  },
-  chipIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipText: {
-    ...typography.caption,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  chipTextSelected: {
-    color: colors.surface,
-  },
-  row: {
+
+  profileHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.xs,
   },
-  rowIconBox: {
+
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  avatarText: {
+    ...typography.h1,
+    color: colors.primary,
+  },
+
+  profileIdentity: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+
+  profileName: {
+    ...typography.h2,
+    color: colors.text,
+  },
+
+  profileEmail: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+
+  sessionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    gap: spacing.xs,
+    backgroundColor: colors.successLight,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+  },
+
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radius.full,
+    backgroundColor: colors.success,
+  },
+
+  sessionText: {
+    ...typography.caption,
+    color: colors.success,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+
+  profileDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.lg,
+  },
+
+  // STATISTIQUES
+
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
+  },
+
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+
+  statValue: {
+    ...typography.h2,
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+
+  statLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+
+  // TITRES DES SECTIONS
+
+  section: {
+    gap: spacing.ms,
+  },
+
+  sectionHeader: {
+    gap: spacing.xs,
+  },
+
+  sectionTitle: {
+    ...typography.h3,
+    color: colors.text,
+  },
+
+  sectionDescription: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+
+  // PREFERENCES DE MOBILITE
+
+  mobilityGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.ms,
+  },
+
+  mobilityOption: {
+    flexBasis: '46%',
+    flexGrow: 1,
+    minWidth: 125,
+
+    backgroundColor: colors.surface,
+
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.border,
+
+    padding: spacing.ms,
+    minHeight: 100,
+    gap: spacing.sm,
+  },
+
+  mobilityOptionSelected: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
+  },
+
+  mobilityTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+
+  mobilityIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  radioCircle: {
+    width: 17,
+    height: 17,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+  },
+
+  mobilityLabel: {
+    ...typography.bodyMedium,
+    color: colors.text,
+  },
+
+  mobilityLabelSelected: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+
+  optionDisabled: {
+    opacity: 0.7,
+  },
+
+  // STOCKAGE HORS-LIGNE
+
+  storageCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+  },
+
+  storageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.ms,
+
+    minHeight: 70,
+    paddingVertical: spacing.ms,
+  },
+
+  storageIcon: {
     width: 42,
     height: 42,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowText: {
+
+  storageText: {
     flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
-  rowTitle: {
+
+  storageTitle: {
     ...typography.bodyMedium,
     color: colors.text,
   },
-  rowSubtitle: {
+
+  storageSubtitle: {
     ...typography.caption,
     color: colors.textSecondary,
-    marginTop: 2,
   },
+
+  storageDisabled: {
+    opacity: 0.65,
+  },
+
   rowDivider: {
     height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.sm + 2,
+    backgroundColor: colors.divider,
   },
-  clearHistoryBtn: {
+
+  // MESSAGES DE CONFIRMATION
+
+  feedback: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
+    gap: spacing.sm,
+
+    padding: spacing.ms,
+    backgroundColor: colors.successLight,
+
+    borderRadius: radius.md,
   },
-  clearHistoryBtnDisabled: {
-    opacity: 0.5,
-  },
-  clearHistoryLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+
+  feedbackText: {
+    ...typography.caption,
+    color: colors.success,
+    fontWeight: '600',
     flex: 1,
   },
-  logoutCard: {
+
+  feedbackError: {
+    backgroundColor: colors.errorLight,
+  },
+
+  feedbackErrorText: {
+    color: colors.error,
+  },
+
+  // DECONNEXION
+
+  logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+
+    minHeight: 52,
+    padding: spacing.ms,
+
     backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#FECACA',
     borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
-    paddingVertical: spacing.md,
-    ...shadows.sm,
   },
+
+  logoutPressed: {
+    backgroundColor: colors.errorLight,
+  },
+
   logoutText: {
     ...typography.button,
     color: colors.error,
+    flexShrink: 1,
+  },
+
+  pressed: {
+    opacity: 0.8,
+  },
+
+  // SIGNATURE
+
+  footer: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+  },
+
+  footerBrand: {
+    ...typography.h3,
+    color: colors.primary,
+  },
+
+  footerText: {
+    ...typography.caption,
+    color: colors.textMuted,
+    textAlign: 'center',
   },
 });

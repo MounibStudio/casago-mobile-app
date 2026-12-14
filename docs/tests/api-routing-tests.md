@@ -96,3 +96,22 @@ Décision pour #11 :
 3. **Ordre des coordonnées.** Dans toute l'app, un point est un objet `{ latitude, longitude }`. La conversion en
    `[longitude, latitude]` se fait seulement dans `routingService.js`.
 4. **Langue des instructions.** `routingService.js` demande les étapes en français (`language: 'fr'`).
+
+## 6. Tests des services dans l'app (#11)
+
+Tests faits le 14/12/2026 avec un écran temporaire (non commité), sur le web (Firefox) et sur téléphone (Expo Go). Pour le test hors ligne sur le web, il faut cocher « Disable Cache » : sinon le navigateur répond depuis son propre cache.
+
+| Test | Web | Téléphone |
+| --- | --- | --- |
+| `searchAddress('Ma')` : liste vide, aucune requête | OK : 0 résultat, 2 ms | OK : 0 résultat, 42 ms |
+| `searchAddress('Maarif Casablanca')` : résultats, 2e appel servi par le cache | OK : 2 résultats, 143 ms puis 4 ms | OK : 2 résultats, 332 ms puis 33 ms |
+| 3 recherches en même temps, espacées d'environ 1 s | OK : réponses à 77, 1069 et 2069 ms | OK : réponses à 137, 1141 et 2126 ms |
+| `getRoute` Maârif → Casa-Port : distance, durées par mode, étapes en français | OK : 4,3 km, à pied 51 min, tramway 17, busway 18, bus 29 ; 33 étapes en français ; 292 ms | OK : mêmes valeurs ; 322 ms |
+| Point invalide : message clair | OK : « Départ ou arrivée invalide. » en 3 ms | OK : même message en 19 ms |
+| Hors ligne : message réseau, puis retour en ligne | OK : ERR_NETWORK, bandeau affiché ; itinéraire obtenu une fois en ligne | OK : ERR_NETWORK en mode avion, bandeau affiché ; 2 résultats une fois en ligne |
+| Délai de 8 s dépassé (latence simulée) | Non testé | Non testé |
+
+Remarques :
+- CORS : depuis le navigateur, ORS répond à la requête préliminaire (OPTIONS, 204) puis au POST (200). Nominatim répond aussi. Aucun blocage sur le web.
+- `language: 'fr'` est accepté par ORS : les étapes sont en français. Les noms de rues peuvent contenir de l'arabe (données OSM).
+- Les durées par mode sont des estimations : avec le point de départ du test (arrondissement du Maârif), 4,3 km donnent tramway 17 min, busway 18 min, bus 29 min.

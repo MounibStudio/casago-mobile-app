@@ -30,3 +30,15 @@ export const API_TIMEOUT_MS = 8000;
 
 /** Nombre maximum d'éléments conservés dans les listes locales. */
 export const MAX_RECENT_SEARCHES = 10;
+
+
+/**
+ * Vitesses moyennes (km/h) pour estimer les durées en transport en commun (#11).
+ * Tramway : vitesse commerciale publiée (~19 km/h). Busway et bus : hypothèses à ajuster.
+ * Les clés sont les types de `casablancaLines.js`.
+ */
+export const TRANSIT_SPEEDS_KMH = {
+  tramway: 19,
+  busway: 18,
+  bus: 12,
+};

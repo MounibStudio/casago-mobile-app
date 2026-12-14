@@ -1,7 +1,10 @@
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,6 +17,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
+import FadeInView from '../common/FadeInView';
+
 import {
   colors,
   radius,
@@ -21,9 +26,22 @@ import {
   typography,
 } from '../../theme';
 
+// Pastilles des lignes : la signature visuelle de CasaGo
+const LINE_CHIPS = [
+  { code: 'T1', background: colors.transport.T1, text: colors.onPrimary },
+  { code: 'BW1', background: colors.transport.BW1, text: colors.deep },
+  { code: 'L07', background: colors.transport.BUS, text: colors.deep },
+];
+
 /**
  * Structure commune des ecrans d'authentification.
- * Design System : Atlantic Blue.
+ *
+ * En haut : un grand titre sur fond bleu nuit.
+ * En bas : le formulaire dans un panneau blanc arrondi
+ * qui remonte depuis le bas de l'ecran a l'ouverture.
+ *
+ * Les props (title, subtitle, children, footer,
+ * errorBanner, onBack) sont inchangees.
  */
 export default function AuthLayout({
   title,
@@ -33,131 +51,198 @@ export default function AuthLayout({
   errorBanner,
   onBack,
 }) {
+  // Version compacte de l'en-tete pour l'inscription (plus de champs)
+  const compact = Boolean(onBack);
+
+  const sheetProgress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let animation = null;
+    let cancelled = false;
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduceMotion) => {
+        if (cancelled) return;
+
+        if (reduceMotion) {
+          sheetProgress.setValue(1);
+          return;
+        }
+
+        animation = Animated.timing(sheetProgress, {
+          toValue: 1,
+          duration: 700,
+          delay: 150,
+          easing: Easing.bezier(0.2, 0.9, 0.2, 1),
+          useNativeDriver: true,
+        });
+        animation.start();
+      });
+
+    return () => {
+      cancelled = true;
+      animation?.stop();
+    };
+  }, [sheetProgress]);
+
+  const sheetTranslate = sheetProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [420, 0],
+  });
+
   return (
     <View style={styles.container}>
 
-      {/* Identite visuelle CasaGo */}
+      {/* EN-TETE : grand titre sur fond bleu nuit */}
       <SafeAreaView
         edges={['top', 'left', 'right']}
-        style={styles.brandArea}
+        style={styles.hero}
       >
-        <View style={styles.brandContent}>
-
+        <View style={styles.heroContent}>
           <View style={styles.brandRow}>
-            <View style={styles.logoBadge}>
-              <Ionicons
-                name="navigate"
-                size={27}
-                color={colors.onPrimary}
-              />
-            </View>
+            {onBack ? (
+              <Pressable
+                onPress={onBack}
+                accessibilityRole="button"
+                accessibilityLabel="Retour à la connexion"
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.backButton,
+                  pressed && styles.backPressed,
+                ]}
+              >
+                <Ionicons
+                  name="arrow-back"
+                  size={20}
+                  color={colors.onPrimary}
+                />
+              </Pressable>
+            ) : (
+              <Text style={styles.brandName}>CasaGo</Text>
+            )}
 
-            <Text style={styles.brandName}>
-              CasaGo.
-            </Text>
+            <View style={styles.chips}>
+              {LINE_CHIPS.map((chip, index) => (
+                <FadeInView
+                  key={chip.code}
+                  delay={100 + index * 80}
+                  offset={6}
+                  duration={400}
+                >
+                  <View
+                    style={[
+                      styles.chip,
+                      { backgroundColor: chip.background },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.chipText, { color: chip.text }]}
+                    >
+                      {chip.code}
+                    </Text>
+                  </View>
+                </FadeInView>
+              ))}
+            </View>
           </View>
 
-          <Text style={styles.tagline}>
-            Votre ville, à votre rythme.
-          </Text>
+          <FadeInView delay={60}>
+            <Text
+              accessibilityRole="header"
+              style={[
+                styles.heroTitle,
+                compact && styles.heroTitleCompact,
+              ]}
+            >
+              {compact ? 'Montez\nà bord.' : 'Bougez\ndans Casa.'}
+            </Text>
+          </FadeInView>
 
-          <Text style={styles.brandDescription}>
-            La mobilité intelligente à Casablanca.
-          </Text>
-
+          {!compact ? (
+            <FadeInView delay={160}>
+              <Text style={styles.heroTagline}>
+                Votre ville, à votre rythme.
+              </Text>
+            </FadeInView>
+          ) : null}
         </View>
       </SafeAreaView>
 
-      <SafeAreaView
-        edges={['bottom', 'left', 'right']}
-        style={styles.contentArea}
+      {/* PANNEAU : formulaire qui remonte du bas */}
+      <Animated.View
+        style={[
+          styles.sheet,
+          { transform: [{ translateY: sheetTranslate }] },
+        ]}
       >
-        <KeyboardAvoidingView
+        <SafeAreaView
+          edges={['bottom', 'left', 'right']}
           style={styles.flex}
-          behavior={
-            Platform.OS === 'ios'
-              ? 'padding'
-              : undefined
-          }
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+          <KeyboardAvoidingView
+            style={styles.flex}
+            behavior={
+              Platform.OS === 'ios'
+                ? 'padding'
+                : undefined
+            }
           >
-            <View style={styles.inner}>
+            <ScrollView
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.inner}>
+                <View style={styles.handle} />
 
-              {onBack ? (
-                <Pressable
-                  onPress={onBack}
-                  accessibilityRole="button"
-                  accessibilityLabel="Retour à la connexion"
-                  style={styles.backButton}
-                >
-                  <Ionicons
-                    name="arrow-back"
-                    size={20}
-                    color={colors.primary}
-                  />
-
-                  <Text style={styles.backText}>
-                    Retour
+                <View style={styles.header}>
+                  <Text style={styles.title}>
+                    {title}
                   </Text>
-                </Pressable>
-              ) : null}
 
-              <View style={styles.header}>
-                <Text
-                  accessibilityRole="header"
-                  style={styles.title}
-                >
-                  {title}
-                </Text>
+                  {subtitle ? (
+                    <Text style={styles.subtitle}>
+                      {subtitle}
+                    </Text>
+                  ) : null}
+                </View>
 
-                {subtitle ? (
-                  <Text style={styles.subtitle}>
-                    {subtitle}
-                  </Text>
+                {errorBanner ? (
+                  <View style={styles.errorBox}>
+                    <Ionicons
+                      name="alert-circle-outline"
+                      size={21}
+                      color={colors.error}
+                    />
+
+                    <Text
+                      accessibilityLiveRegion="polite"
+                      style={styles.errorText}
+                    >
+                      {errorBanner}
+                    </Text>
+                  </View>
                 ) : null}
-              </View>
 
-              {errorBanner ? (
-                <View style={styles.errorBox}>
-                  <Ionicons
-                    name="alert-circle-outline"
-                    size={21}
-                    color={colors.error}
-                  />
-
-                  <Text
-                    accessibilityLiveRegion="polite"
-                    style={styles.errorText}
-                  >
-                    {errorBanner}
-                  </Text>
+                <View style={styles.form}>
+                  {children}
                 </View>
-              ) : null}
 
-              <View style={styles.form}>
-                {children}
-              </View>
+                {footer ? (
+                  <View style={styles.footer}>
+                    {footer}
+                  </View>
+                ) : null}
 
-              {footer ? (
-                <View style={styles.footer}>
-                  {footer}
-                </View>
-              ) : null}
-
-              <View style={styles.bottomBrand}>
                 <Text style={styles.bottomText}>
-                  CasaGo — Mobilité urbaine
+                  Session enregistrée uniquement sur ce téléphone.
                 </Text>
               </View>
-
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Animated.View>
     </View>
   );
 }
@@ -165,67 +250,109 @@ export default function AuthLayout({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.deep,
   },
 
   flex: {
     flex: 1,
   },
 
-  brandArea: {
-    backgroundColor: colors.primary,
+  // EN-TETE
+
+  hero: {
+    backgroundColor: colors.deep,
   },
 
-  brandContent: {
+  heroContent: {
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
+    gap: spacing.ms,
   },
 
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.ms,
+    justifyContent: 'space-between',
+    minHeight: 44,
     marginBottom: spacing.md,
   },
 
-  logoBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+  brandName: {
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: colors.onPrimary,
+  },
+
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.deepRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  brandName: {
-    ...typography.display,
+  backPressed: {
+    opacity: 0.7,
+  },
+
+  chips: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+  },
+
+  chip: {
+    height: 26,
+    paddingHorizontal: spacing.ms - 2,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  chipText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
+  heroTitle: {
+    fontSize: 52,
+    lineHeight: 52,
+    fontWeight: '800',
+    letterSpacing: -2.2,
     color: colors.onPrimary,
   },
 
-  tagline: {
-    ...typography.h2,
-    color: colors.onPrimary,
+  heroTitleCompact: {
+    fontSize: 40,
+    lineHeight: 41,
+    letterSpacing: -1.6,
   },
 
-  brandDescription: {
-    ...typography.caption,
-    color: colors.primaryLight,
-    marginTop: spacing.xs,
+  heroTagline: {
+    ...typography.body,
+    color: colors.onDeepMuted,
   },
 
-  contentArea: {
+  // PANNEAU
+
+  sheet: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    overflow: 'hidden',
   },
 
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    paddingTop: spacing.ms,
+    paddingBottom: spacing.lg,
   },
 
   inner: {
@@ -235,13 +362,25 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
+  handle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.border,
+    alignSelf: 'center',
+    marginBottom: spacing.ml,
+  },
+
   header: {
     marginBottom: spacing.lg,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
 
   title: {
-    ...typography.display,
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '800',
+    letterSpacing: -0.8,
     color: colors.text,
   },
 
@@ -254,26 +393,12 @@ const styles = StyleSheet.create({
     width: '100%',
   },
 
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-
-  backText: {
-    ...typography.bodyMedium,
-    color: colors.primary,
-  },
-
   errorBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,
     backgroundColor: colors.errorLight,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.ms,
     marginBottom: spacing.md,
   },
@@ -293,15 +418,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 
-  bottomBrand: {
-    marginTop: 'auto',
-    paddingTop: spacing.xl,
-    alignItems: 'center',
-  },
-
   bottomText: {
     ...typography.caption,
     color: colors.textMuted,
     textAlign: 'center',
+    marginTop: 'auto',
+    paddingTop: spacing.lg,
   },
 });

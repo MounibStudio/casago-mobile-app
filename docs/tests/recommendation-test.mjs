@@ -32,6 +32,10 @@ function test(name, weather, distance, expectedRule, expectedMode, options = {})
 
 console.log('=== TESTS CASAGO ===\n');
 
+// ========================================
+// 1. TESTS DES REGLES R1 A R7
+// ========================================
+
 // R1 - Forte pluie
 test('R1 Forte pluie',
   { ...normalWeather, precipitation: 3 },
@@ -77,6 +81,10 @@ test('R7 Temps frais',
   { ...normalWeather, temperature: 10 },
   3, 'R7', 'Tramway / Bus');
 
+// ========================================
+// 2. TESTS R8 - MODE HORS-LIGNE
+// ========================================
+
 // R8 - Sans cache
 test('R8 Sans cache',
   null,
@@ -109,15 +117,41 @@ test('R8 Cache expire',
     cachedAt: Date.now() - 25200000,
   });
 
-// Cas par defaut - Brouillard
+// Cache expire a exactement 6 heures
+test('Limite cache 6 heures',
+  null,
+  3, 'R8', 'Tramway / Busway / Bus',
+  {
+    isOffline: true,
+    cachedWeather: {
+      ...normalWeather,
+      precipitation: 3,
+    },
+    cachedAt: Date.now() - 21600000,
+  });
+
+// ========================================
+// 3. TESTS DES CAS PAR DEFAUT
+// ========================================
+
+// Brouillard code 45
 test('DEFAULT Brouillard',
   { ...normalWeather, weatherCode: 45 },
   1, 'DEFAULT', 'Tramway / Busway / Bus');
 
-// Cas par defaut - Temps frais et trajet court
+// Brouillard code 48
+test('Brouillard code 48',
+  { ...normalWeather, weatherCode: 48 },
+  1, 'DEFAULT', 'Tramway / Busway / Bus');
+
+// Temps frais et trajet court
 test('DEFAULT Temps frais trajet court',
   { ...normalWeather, temperature: 10 },
   0.5, 'DEFAULT', 'Marche à pied');
+
+// ========================================
+// 4. TESTS DE PRIORITE ET PRECIPITATIONS
+// ========================================
 
 // Priorite R1 sur R3
 test('Priorite pluie sur chaleur',
@@ -129,20 +163,45 @@ test('Precipitation 0.05',
   { ...normalWeather, precipitation: 0.05 },
   1, 'R5', 'Marche à pied');
 
-// Valeurs limites
+// ========================================
+// 5. TESTS DES VALEURS LIMITES
+// ========================================
+
+// Temperature exactement 32 degres
 test('Limite temperature 32',
   { ...normalWeather, temperature: 32 },
   3, 'R3', 'Tramway / Busway');
 
+// Vent exactement 35 km/h
 test('Limite vent 35',
   { ...normalWeather, windSpeed: 35 },
   3, 'R4', 'Tramway / Busway');
 
+// Distance exactement 1.5 km
 test('Limite distance 1.5',
   normalWeather,
   1.5, 'R5', 'Marche à pied');
 
-// Donnees reelles du premier test Open-Meteo
+// Precipitation exactement 2 mm/h
+test('Limite pluie forte 2.0',
+  { ...normalWeather, precipitation: 2 },
+  3, 'R1', 'Tramway / Busway');
+
+// Precipitation exactement 0.1 mm/h
+test('Limite pluie fine 0.1',
+  { ...normalWeather, precipitation: 0.1 },
+  3, 'R2', 'Tramway / Busway / Bus');
+
+// Temperature exactement 15 degres
+test('Limite temperature 15',
+  { ...normalWeather, temperature: 15 },
+  1, 'R5', 'Marche à pied');
+
+// ========================================
+// 6. TEST AVEC LES DONNEES REELLES
+// ========================================
+
+// Donnees du premier test Open-Meteo
 test('Meteo reelle Casablanca',
   {
     temperature: 12.6,
@@ -151,6 +210,53 @@ test('Meteo reelle Casablanca',
     weatherCode: 0,
   },
   3, 'R7', 'Tramway / Bus');
+
+// ========================================
+// 7. TESTS DES DONNEES METEO INVALIDES
+// ========================================
+
+test('Meteo absente',
+  null,
+  3, 'DEFAULT', 'Tramway / Busway / Bus');
+
+test('Temperature invalide',
+  { ...normalWeather, temperature: null },
+  1, 'DEFAULT', 'Marche à pied');
+
+test('Precipitation negative',
+  { ...normalWeather, precipitation: -1 },
+  3, 'DEFAULT', 'Tramway / Busway / Bus');
+
+test('Vent negatif',
+  { ...normalWeather, windSpeed: -10 },
+  3, 'DEFAULT', 'Tramway / Busway / Bus');
+
+test('Code meteo invalide',
+  { ...normalWeather, weatherCode: null },
+  3, 'DEFAULT', 'Tramway / Busway / Bus');
+
+// ========================================
+// 8. TESTS DES DISTANCES INVALIDES
+// ========================================
+
+// Distance negative
+test('Distance negative',
+  normalWeather,
+  -5, 'R6', 'Tramway / Busway / Bus');
+
+// Distance invalide
+test('Distance invalide',
+  normalWeather,
+  NaN, 'R6', 'Tramway / Busway / Bus');
+
+// Distance null
+test('Distance null',
+  normalWeather,
+  null, 'R6', 'Tramway / Busway / Bus');
+
+// ========================================
+// 9. RESULTATS FINAUX
+// ========================================
 
 console.log('\n=== RESULTATS ===');
 console.log(`Tests reussis : ${passed}`);

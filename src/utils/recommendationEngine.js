@@ -1,4 +1,4 @@
-
+import { CACHE_DURATIONS } from './constants.js';
 // Moteur de recommandation CasaGo
 
 const HEAVY_RAIN_CODES = [
@@ -13,21 +13,28 @@ function distanceRecommendation(distanceKm) {
     : 'Tramway / Busway / Bus';
 }
 
+
 export function getRecommendation(
   weather,
   distanceKm = 3.0,
   options = {}
 ) {
+  // Verification de la distance
+  if (!Number.isFinite(distanceKm) || distanceKm < 0) {
+    distanceKm = 3.0;
+  }
+
   const {
     isOffline = false,
     cachedWeather = null,
     cachedAt = null,
   } = options;
 
+
   // R8 - Mode hors-ligne
   if (isOffline) {
     const age = Date.now() - new Date(cachedAt).getTime();
-    const sixHours = 6 * 60 * 60 * 1000;
+    const sixHours = CACHE_DURATIONS.WEATHER;
 
     if (cachedWeather && cachedAt &&
         age >= 0 && age < sixHours) {
@@ -61,6 +68,21 @@ export function getRecommendation(
     windSpeed,
     weatherCode,
   } = weather || {};
+  // Vérification des données météorologiques
+if (
+  !Number.isFinite(temperature) ||
+  !Number.isFinite(precipitation) ||
+  !Number.isFinite(windSpeed) ||
+  !Number.isInteger(weatherCode) ||
+  precipitation < 0 ||
+  windSpeed < 0
+) {
+  return {
+    rule: 'DEFAULT',
+    mode: distanceRecommendation(distanceKm),
+    message: 'Données météo indisponibles ou invalides.',
+  };
+}
 
   // R1 - Forte pluie ou orage
   if (

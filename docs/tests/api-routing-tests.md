@@ -66,36 +66,33 @@ Remarques :
 - Les points de `geometry` sont en `[lon, lat]` : à convertir si la bibliothèque de carte attend `{ latitude, longitude }`.
 - Test fait avec Node : le comportement depuis le navigateur (Expo web, CORS) n'est pas testé.
 
-## 4. Correspondance avec casablancaLines.js (estimation multimodale)
+## 4. Estimation multimodale et correspondance avec casablancaLines.js
 
-Proposition à valider avec l'équipe (Mounib, Elias) :
+Décision pour #11 :
 
-- ORS (profil `foot-walking`) ne donne que le trajet **à pied** : distance et durée. Il ne connaît pas les lignes de
-  tramway et de bus.
-- `casablancaLines.js` (#5) fournit pour chaque ligne : code, nom, type, couleur, terminus, fréquence et arrêts principaux.
-- Estimation de la durée par mode, dans `routingService.js` (#11) :
+- ORS (`foot-walking`) donne la distance et la durée **à pied**. Il ne connaît pas les lignes de tramway et de bus.
+- Dans `casablancaLines.js` (#5), les arrêts (`stops`) sont des noms sans coordonnées, et `frequencyMin` est la
+  fréquence moyenne en minutes aux heures de pointe. On ne peut donc pas chercher l'arrêt le plus proche d'un point.
+- `routingService.js` estime la durée par mode :
   1. À pied : la durée donnée par ORS.
-  2. Tramway, busway, bus : durée = distance ÷ vitesse moyenne du type de ligne + temps d'attente estimé à partir de la
-     fréquence de la ligne (par exemple la moitié de l'intervalle). La distance à pied donnée par ORS sert d'approximation.
-  3. La ligne proposée est celle dont les arrêts principaux sont les plus proches du départ et de l'arrivée.
-- Pour que l'étape 3 soit possible, les arrêts de `casablancaLines.js` doivent avoir des coordonnées (latitude, longitude),
-  et le format de `frequency` doit être précisé (en minutes ?). À demander à Elias (#5).
-- Les vitesses moyennes par type de ligne ne sont définies dans aucune issue : à décider ensemble et à ranger dans
-  `constants.js` (#5).
-- Ces durées sont des **estimations**, pas des horaires réels : à indiquer dans l'interface.
+  2. Tramway, busway, bus : distance ORS ÷ vitesse moyenne du type + attente moyenne. L'attente est la moitié de la
+     moyenne des `frequencyMin` des lignes de ce type.
+- Vitesses moyennes (`TRANSIT_SPEEDS_KMH` dans `constants.js`) :
+  - tramway : 19 km/h, vitesse commerciale publiée
+    ([Urban Transport Magazine, mai 2024](https://urban-transport-magazine.com/en/?p=49820)) ;
+  - busway : 18 km/h, hypothèse (site propre comme le tramway) ;
+  - bus : 12 km/h, hypothèse (circulation mélangée).
+- Ces durées sont des **estimations**, pas des horaires réels : l'interface doit l'indiquer.
+- Le choix d'une ligne précise (par nom d'arrêt) se fait dans #22 (`RouteDetailsScreen`).
 
-## 5. Points à valider avec l'équipe
+## 5. Décisions pour les services de routage (#11)
 
-Propositions à discuter avec Mounib, Oualaeddine et Elias :
-
-1. **Adresse de base ORS (#7).** Utiliser `https://api.heigit.org/openrouteservice` (l'ancienne adresse est dépréciée).
-   L'app appelle trois services sur trois adresses (Open-Meteo, Nominatim, ORS) : `apiClient.js` doit accepter des
-   adresses complètes, et les adresses de base doivent être regroupées dans un seul fichier de constantes.
-2. **Recherche d'adresses (#11).** L'autocomplétion à chaque frappe n'est pas autorisée sur le serveur public Nominatim
-   (1 requête/seconde pour toute l'application). Proposition : lancer la recherche à la validation (bouton ou touche
-   Entrée), avec 3 caractères minimum, et mettre les résultats en cache. Améliorations possibles : suggestions locales
-   depuis les arrêts de `casablancaLines.js`, ou géocodage d'ORS conçu pour l'autocomplétion (quota gratuit de
-   1000 requêtes/jour et 100/minute, non testé).
-3. **Ordre des coordonnées.** Nominatim : latitude puis longitude. ORS : longitude puis latitude. Proposition : dans toute
-   l'app, représenter un point par un objet `{ latitude, longitude }` et ne convertir en `[longitude, latitude]`
-   qu'à l'intérieur de `routingService.js`.
+1. **Adresse ORS.** `https://api.heigit.org/openrouteservice` (l'ancienne adresse est dépréciée). Elle est définie
+   une seule fois, dans `routingService.js`. `apiClient.js` (#7) reçoit des adresses complètes.
+2. **Recherche d'adresses.** Pas d'autocomplétion à chaque frappe sur le serveur public Nominatim.
+   `geocodingService.js` protège l'API : 3 caractères minimum, cache de 7 jours (`GEOCODING_CACHE`),
+   1 requête par seconde au maximum, `User-Agent` sur mobile. L'écran de recherche (#22) lance la recherche à la
+   validation et peut proposer des suggestions locales (recherches récentes, noms d'arrêts).
+3. **Ordre des coordonnées.** Dans toute l'app, un point est un objet `{ latitude, longitude }`. La conversion en
+   `[longitude, latitude]` se fait seulement dans `routingService.js`.
+4. **Langue des instructions.** `routingService.js` demande les étapes en français (`language: 'fr'`).

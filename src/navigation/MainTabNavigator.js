@@ -11,6 +11,7 @@ import LinesStopsScreen from '../screens/lines/LinesStopsScreen';
 import FavoritesScreen from '../screens/favorites/FavoritesScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import RouteDetailsScreen from '../screens/details/RouteDetailsScreen';
+import FloatingTabBar from './FloatingTabBar';
 
 import { colors, typography } from '../theme';
 
@@ -20,14 +21,14 @@ const Stack = createNativeStackNavigator();
 // Configuration commune des en-tetes
 const STACK_SCREEN_OPTIONS = {
   headerStyle: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.deep,
   },
 
   headerTintColor: colors.onPrimary,
 
   headerTitleStyle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 
   headerTitleAlign: 'center',
@@ -107,6 +108,7 @@ const FavoritesStack = createTabStack(
 export default function MainTabNavigator() {
   return (
     <Tab.Navigator
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
 

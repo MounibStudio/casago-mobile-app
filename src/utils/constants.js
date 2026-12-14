@@ -26,7 +26,7 @@ export const CACHE_DURATIONS = {
 };
 
 /** Délai maximal des appels HTTP (météo, géocodage, routage). */
-export const API_TIMEOUT_MS = 10000;
+export const API_TIMEOUT_MS = 8000;
 
 /** Nombre maximum d'éléments conservés dans les listes locales. */
 export const MAX_RECENT_SEARCHES = 10;

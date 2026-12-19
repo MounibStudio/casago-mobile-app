@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import LineCard from '../../components/transport/LineCard';
 import { CustomButton } from '../../components/common';
@@ -73,6 +74,7 @@ export default function LinesStopsScreen({ navigation }) {
     (line) => {
       navigation.navigate('RouteDetails', {
         title: `Ligne ${line.code} : ${line.terminus.from} ↔ ${line.terminus.to}`,
+        lineId: line.id,
       });
     },
     [navigation]
@@ -98,7 +100,7 @@ export default function LinesStopsScreen({ navigation }) {
   const isFiltered = Boolean(query) || activeFilter !== ALL_FILTER;
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <View style={styles.searchBar}>
         <Ionicons name="search" size={20} color={colors.textSecondary} />
         <TextInput
@@ -155,12 +157,15 @@ export default function LinesStopsScreen({ navigation }) {
       </Text>
 
       <FlatList
+        style={styles.list}
         data={filteredLines}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}
         initialNumToRender={8}
         windowSize={7}
         ListEmptyComponent={
@@ -181,7 +186,7 @@ export default function LinesStopsScreen({ navigation }) {
           </View>
         }
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -245,11 +250,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },
+  list: {
+    flex: 1,
+  },
   listContent: {
     flexGrow: 1,
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.xl,
   },
   emptyState: {
     flex: 1,

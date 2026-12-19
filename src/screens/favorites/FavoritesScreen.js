@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FavoriteItemCard from '../../components/transport/FavoriteItemCard';
 import { CustomButton, LoadingSpinner } from '../../components/common';
@@ -113,15 +114,22 @@ export default function FavoritesScreen({ navigation }) {
   );
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <FadeInView style={styles.header}>
         <Text style={styles.title}>Mes favoris</Text>
 
-        <View style={styles.offlineRow}>
-          <Ionicons name="cloud-offline-outline" size={16} color={colors.success} />
-          <Text style={styles.offlineText}>
-            Enregistrés sur cet appareil · disponibles hors-ligne
-          </Text>
+        <View
+          style={styles.offlineBanner}
+          accessibilityRole="summary"
+          accessibilityLabel="Disponible hors-ligne. Vos favoris sont enregistrés sur cet appareil et restent consultables sans connexion."
+        >
+          <Ionicons name="cloud-offline-outline" size={20} color={colors.success} />
+          <View style={styles.offlineBannerText}>
+            <Text style={styles.offlineBannerTitle}>Disponible hors-ligne</Text>
+            <Text style={styles.offlineBannerSubtitle}>
+              Enregistrés sur cet appareil · consultables sans connexion
+            </Text>
+          </View>
         </View>
       </FadeInView>
 
@@ -166,10 +174,12 @@ export default function FavoritesScreen({ navigation }) {
         <LoadingSpinner message="Chargement de vos favoris..." />
       ) : (
         <FlatList
+          style={styles.list}
           data={items}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <View style={styles.emptyIcon}>
@@ -189,7 +199,7 @@ export default function FavoritesScreen({ navigation }) {
           }
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -210,17 +220,36 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
 
-  offlineRow: {
+  offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    padding: spacing.ms,
+    backgroundColor: colors.successLight,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.success,
   },
 
-  offlineText: {
+  offlineBannerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xxs,
+  },
+
+  offlineBannerTitle: {
+    ...typography.label,
+    color: colors.success,
+  },
+
+  offlineBannerSubtitle: {
     ...typography.caption,
     color: colors.textSecondary,
-    flexShrink: 1,
+  },
+
+  list: {
+    flex: 1,
   },
 
   segmentBar: {

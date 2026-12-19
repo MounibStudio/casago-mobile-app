@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import RouteStepItem from '../../components/transport/RouteStepItem';
 import { useWeather } from '../../context/WeatherContext';
-import { casablancaLines, LINE_TYPE_LABELS } from '../../data/casablancaLines';
+import {
+  casablancaLines,
+  getLineById,
+  LINE_TYPE_LABELS,
+} from '../../data/casablancaLines';
 import { getRecommendation } from '../../utils/recommendationEngine';
 import { colors, radius, spacing, typography } from '../../theme';
 
@@ -29,17 +33,97 @@ function Section({ title, children }) {
   );
 }
 
-export default function RouteDetailsScreen({ route: navRoute }) {
+/**
+ * Fiche locale d'une ligne ou d'un arrêt favori, consultable hors-ligne.
+ * Toutes les données viennent de `casablancaLines` : aucun appel réseau.
+ */
+function OfflineLineDetails({ line, stopName }) {
+  const selectedIndex = stopName
+    ? line.stops.findIndex((stop) => normalize(stop) === normalize(stopName))
+    : -1;
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {stopName ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Arrêt sélectionné</Text>
+          <Text style={styles.title}>{stopName}</Text>
+          <Text style={styles.muted}>
+            {selectedIndex >= 0
+              ? `Arrêt ${selectedIndex + 1} sur ${line.stops.length} arrêts principaux de la ligne ${line.code}.`
+              : `Cet arrêt ne figure pas dans les arrêts principaux de la ligne ${line.code}.`}
+          </Text>
+        </View>
+      ) : null}
+
+      <View style={styles.card}>
+        <View style={styles.lineHeader}>
+          <View style={styles.lineBadge}>
+            <Text style={styles.lineBadgeText}>{line.code}</Text>
+          </View>
+          <View style={styles.lineHeading}>
+            <Text style={styles.title}>{line.name}</Text>
+            <Text style={styles.summary}>
+              {LINE_TYPE_LABELS[line.type] || line.type} · toutes les {line.frequencyMin} min
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.lineTerminus}>
+          {line.terminus.from} ↔ {line.terminus.to}
+        </Text>
+        <Text style={styles.note}>
+          {line.lengthKm} km · {line.stationCount} stations
+        </Text>
+      </View>
+
+      <Section title="Arrêts principaux">
+        {line.stops.map((stop, index) => {
+          const isSelected =
+            Boolean(stopName) && normalize(stop) === normalize(stopName);
+
+          return (
+            <View
+              key={`${stop}-${index}`}
+              style={[styles.stopRow, isSelected && styles.stopRowSelected]}
+            >
+              <Text style={styles.stopIndex}>{index + 1}</Text>
+              <Text style={[styles.stopLabel, isSelected && styles.stopLabelSelected]}>
+                {stop}
+              </Text>
+            </View>
+          );
+        })}
+      </Section>
+    </ScrollView>
+  );
+}
+
+export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   const params = navRoute?.params ?? {};
   // Favori (FavoritesContext, #20) en priorité, sinon résultat d'une recherche (#22) : même format.
   const route = params.favoriteRoute ?? params.route;
   const { weather } = useWeather();
 
+  // Affiche le titre fourni (trajet ou ligne favorite) dans l'en-tête.
+  useLayoutEffect(() => {
+    if (params.title) {
+      navigation?.setOptions({ title: params.title });
+    }
+  }, [navigation, params.title]);
+
   if (!route?.from || !route?.to) {
+    const line = getLineById(params.lineId);
+
+    if (line) {
+      return <OfflineLineDetails line={line} stopName={params.stopName} />;
+    }
+
     return (
       <View style={[styles.screen, styles.empty]}>
         <Text style={styles.title}>{params.title || 'Détails du trajet'}</Text>
-        <Text style={styles.muted}>Aucun itinéraire à afficher.</Text>
+        <Text style={styles.muted}>
+          {params.lineId ? 'Cette ligne est indisponible hors-ligne.' : 'Aucun itinéraire à afficher.'}
+        </Text>
       </View>
     );
   }
@@ -206,5 +290,59 @@ const styles = StyleSheet.create({
   },
   stopName: {
     ...typography.bodyMedium,
+  },
+  lineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.ms,
+  },
+  lineHeading: {
+    flex: 1,
+    minWidth: 0,
+  },
+  lineBadge: {
+    minWidth: 52,
+    minHeight: 52,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+  },
+  lineBadgeText: {
+    ...typography.h3,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  lineTerminus: {
+    ...typography.bodyMedium,
+    color: colors.text,
+    marginTop: spacing.md,
+  },
+  stopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.sm,
+  },
+  stopRowSelected: {
+    backgroundColor: colors.successLight,
+  },
+  stopIndex: {
+    ...typography.caption,
+    color: colors.textMuted,
+    minWidth: 24,
+  },
+  stopLabel: {
+    ...typography.body,
+    color: colors.text,
+    flex: 1,
+  },
+  stopLabelSelected: {
+    fontWeight: '700',
+    color: colors.success,
   },
 });

@@ -9,6 +9,9 @@ export const STORAGE_KEYS = {
   USERS_DB: '@casago_users_db',
   AUTH_TOKEN: '@casago_auth_token',
   USER_PROFILE: '@casago_user_profile',
+  // Favoris centralises (#20) : { version, routes: [], stops: [] }
+  FAVORITES: '@casago_favorites',
+  // Anciennes cles de #12, migrees vers FAVORITES au premier lancement
   FAVORITE_LINES: '@casago_favorite_lines',
   FAVORITE_ROUTES: '@casago_favorite_routes',
   RECENT_SEARCHES: '@casago_recent_searches',

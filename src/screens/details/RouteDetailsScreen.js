@@ -1,9 +1,9 @@
-import React, { useLayoutEffect } from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import RouteStepItem from '../../components/transport/RouteStepItem';
 import { useWeather } from '../../context/WeatherContext';
-import { casablancaLines, getLineById, LINE_TYPE_LABELS } from '../../data/casablancaLines';
+import { casablancaLines, LINE_TYPE_LABELS } from '../../data/casablancaLines';
 import { getRecommendation } from '../../utils/recommendationEngine';
 import { colors, radius, spacing, typography } from '../../theme';
 
@@ -29,62 +29,13 @@ function Section({ title, children }) {
   );
 }
 
-export default function RouteDetailsScreen({ navigation, route: navRoute }) {
+export default function RouteDetailsScreen({ route: navRoute }) {
   const params = navRoute?.params ?? {};
   // Favori (FavoritesContext, #20) en priorité, sinon résultat d'une recherche (#22) : même format.
   const route = params.favoriteRoute ?? params.route;
-  const line = !route && params.lineId ? getLineById(params.lineId) : null;
   const { weather } = useWeather();
 
-  useLayoutEffect(() => {
-    if (params.title) {
-      navigation?.setOptions?.({ title: params.title });
-    }
-  }, [navigation, params.title]);
-
   if (!route?.from || !route?.to) {
-    if (line) {
-      const highlightedStop = normalize(params.stopName);
-
-      return (
-        <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-          <View style={styles.card}>
-            <View style={styles.lineHeader}>
-              <View style={[styles.lineBadge, { backgroundColor: line.color }]}>
-                <Text style={styles.lineBadgeText}>{line.code}</Text>
-              </View>
-              <View style={styles.lineHeaderInfo}>
-                <Text style={styles.title}>{line.name}</Text>
-                <Text style={styles.summary}>
-                  {LINE_TYPE_LABELS[line.type]} · {line.terminus.from} ↔ {line.terminus.to}
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.lineMeta}>
-              Fréquence ~{line.frequencyMin} min · {line.stationCount} arrêts · {line.lengthKm} km
-            </Text>
-          </View>
-
-          <Section title={`Arrêts principaux (${line.stops.length})`}>
-            {line.stops.map((stop, index) => {
-              const isHighlighted = highlightedStop && normalize(stop) === highlightedStop;
-              return (
-                <View
-                  key={`${line.id}-${stop}`}
-                  style={[styles.lineStopRow, isHighlighted && styles.lineStopHighlighted]}
-                >
-                  <Text style={styles.lineStopIndex}>{index + 1}</Text>
-                  <Text style={[styles.lineStopText, isHighlighted && styles.lineStopTextBold]}>
-                    {stop}
-                  </Text>
-                </View>
-              );
-            })}
-          </Section>
-        </ScrollView>
-      );
-    }
-
     return (
       <View style={[styles.screen, styles.empty]}>
         <Text style={styles.title}>{params.title || 'Détails du trajet'}</Text>
@@ -255,56 +206,5 @@ const styles = StyleSheet.create({
   },
   stopName: {
     ...typography.bodyMedium,
-  },
-  lineHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.ms,
-  },
-  lineBadge: {
-    minWidth: 48,
-    height: 48,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  lineBadgeText: {
-    ...typography.label,
-    fontWeight: '800',
-    color: colors.onPrimary,
-  },
-  lineHeaderInfo: {
-    flex: 1,
-  },
-  lineMeta: {
-    ...typography.caption,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  lineStopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  lineStopHighlighted: {
-    backgroundColor: colors.primaryLight ?? colors.surfaceMuted,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  lineStopIndex: {
-    ...typography.caption,
-    color: colors.textMuted,
-    width: 24,
-  },
-  lineStopText: {
-    ...typography.body,
-    color: colors.text,
-    flex: 1,
-  },
-  lineStopTextBold: {
-    ...typography.bodyMedium,
-    color: colors.primary,
   },
 });

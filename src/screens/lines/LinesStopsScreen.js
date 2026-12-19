@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -12,9 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import LineCard from '../../components/transport/LineCard';
 import { CustomButton } from '../../components/common';
+import { useFavorites } from '../../context/FavoritesContext';
 import { casablancaLines, LINE_TYPES, LINE_TYPE_LABELS } from '../../data/casablancaLines';
-import { getItem, setItem } from '../../services/storageService';
-import { STORAGE_KEYS } from '../../utils/constants';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const ALL_FILTER = 'all';
@@ -36,27 +35,13 @@ function normalize(value) {
  * Écran 5 : catalogue des lignes et arrêts de Casablanca.
  *
  * Recherche instantanée (numéro de ligne, nom d'arrêt), filtres par mode
- * de transport et gestion des favoris persistés localement.
+ * de transport et favoris partagés via FavoritesContext (#20).
  */
 export default function LinesStopsScreen({ navigation }) {
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(ALL_FILTER);
-  const [favoriteIds, setFavoriteIds] = useState([]);
 
-  // Chargement initial des favoris (clé partagée avec FavoritesContext).
-  useEffect(() => {
-    let isMounted = true;
-
-    getItem(STORAGE_KEYS.FAVORITE_LINES, []).then((storedIds) => {
-      if (isMounted && Array.isArray(storedIds)) {
-        setFavoriteIds(storedIds);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const { isStopFavorite, toggleStopFavorite } = useFavorites();
 
   const filteredLines = useMemo(() => {
     const search = normalize(query).trim();
@@ -77,16 +62,12 @@ export default function LinesStopsScreen({ navigation }) {
     });
   }, [activeFilter, query]);
 
-  const toggleFavorite = useCallback((lineId) => {
-    setFavoriteIds((previousIds) => {
-      const nextIds = previousIds.includes(lineId)
-        ? previousIds.filter((id) => id !== lineId)
-        : [...previousIds, lineId];
-
-      setItem(STORAGE_KEYS.FAVORITE_LINES, nextIds);
-      return nextIds;
-    });
-  }, []);
+  const toggleFavorite = useCallback(
+    (lineId) => {
+      toggleStopFavorite({ lineId });
+    },
+    [toggleStopFavorite]
+  );
 
   const openLine = useCallback(
     (line) => {
@@ -101,12 +82,12 @@ export default function LinesStopsScreen({ navigation }) {
     ({ item }) => (
       <LineCard
         line={item}
-        isFavorite={favoriteIds.includes(item.id)}
+        isFavorite={isStopFavorite({ lineId: item.id })}
         onPress={openLine}
         onToggleFavorite={toggleFavorite}
       />
     ),
-    [favoriteIds, openLine, toggleFavorite]
+    [isStopFavorite, openLine, toggleFavorite]
   );
 
   const resetFilters = () => {

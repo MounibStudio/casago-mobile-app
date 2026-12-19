@@ -73,6 +73,7 @@ export default function LinesStopsScreen({ navigation }) {
     (line) => {
       navigation.navigate('RouteDetails', {
         title: `Ligne ${line.code} : ${line.terminus.from} ↔ ${line.terminus.to}`,
+        lineId: line.id,
       });
     },
     [navigation]

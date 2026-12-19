@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native';
 
 /**
  * Apparition douce d'un bloc : il glisse de quelques pixels vers le haut
@@ -41,7 +41,7 @@ export default function FadeInView({
           duration,
           delay,
           easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         });
         animation.start();
       });

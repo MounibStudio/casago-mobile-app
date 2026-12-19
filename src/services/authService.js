@@ -38,7 +38,8 @@ async function persistSession(user) {
  */
 export async function registerUser({ fullName, email, password }) {
   const normalizedEmail = String(email).trim().toLowerCase();
-  const users = await getItem(STORAGE_KEYS.USERS_DB, []);
+  const storedUsers = await getItem(STORAGE_KEYS.USERS_DB, []);
+  const users = Array.isArray(storedUsers) ? storedUsers : [];
 
   const alreadyExists = users.some((u) => u.email === normalizedEmail);
   if (alreadyExists) {
@@ -66,7 +67,8 @@ export async function registerUser({ fullName, email, password }) {
  */
 export async function loginUser({ email, password }) {
   const normalizedEmail = String(email).trim().toLowerCase();
-  const users = await getItem(STORAGE_KEYS.USERS_DB, []);
+  const storedUsers = await getItem(STORAGE_KEYS.USERS_DB, []);
+  const users = Array.isArray(storedUsers) ? storedUsers : [];
 
   const matchedUser = users.find(
     (u) => u.email === normalizedEmail && u.password === password

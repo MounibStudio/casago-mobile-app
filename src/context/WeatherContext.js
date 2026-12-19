@@ -1,4 +1,3 @@
-
 import React, {
   createContext,
   useCallback,
@@ -10,11 +9,20 @@ import React, {
 } from 'react';
 
 import { fetchWeather } from '../services/weatherService';
-import { getItem, setItem } from '../services/storageService';
+
+import {
+  getItem,
+  setItem,
+} from '../services/storageService';
+
 import { STORAGE_KEYS } from '../utils/constants';
+
 import { loadWeatherState } from '../utils/weatherState';
+import { getNetworkStatus } from '../utils/networkStatus';
 
 const WeatherContext = createContext(null);
+
+const DEFAULT_DISTANCE_KM = 3;
 
 export function WeatherProvider({ children }) {
   const [state, setState] = useState({
@@ -23,17 +31,36 @@ export function WeatherProvider({ children }) {
     loading: true,
     error: null,
     isOfflineFallback: false,
+    cacheExpiresAt: null,
   });
 
+  const [networkStatus, setNetworkStatus] =
+    useState('unknown');
+
+  const networkStatusRef = useRef('unknown');
+
   const requestId = useRef(0);
+  const invalidateRequests = useCallback(() => {
+  requestId.current += 1;
+}, []);
+
+  const hasStarted = useRef(false);
+
+  const lastDistance = useRef(DEFAULT_DISTANCE_KM);
 
   /**
-   * Actualise la meteo et la recommandation.
-   * Distance par defaut : 3 km.
+   * Actualise la météo.
+   * Si le réseau est indisponible, consulte directement le cache.
    */
   const refreshWeather = useCallback(
-    async (distanceKm = 3) => {
+    async (distanceKm = DEFAULT_DISTANCE_KM) => {
       const currentRequest = ++requestId.current;
+
+      hasStarted.current = true;
+      lastDistance.current = distanceKm;
+
+      const forceOffline =
+        networkStatusRef.current === 'offline';
 
       setState((previous) => ({
         ...previous,
@@ -49,18 +76,28 @@ export function WeatherProvider({ children }) {
             readCache: () =>
               getItem(STORAGE_KEYS.WEATHER_CACHE),
 
-            writeCache: (cache) =>
-              setItem(
+            writeCache: (cache) => {
+              // Une ancienne requête ne doit pas
+              // remplacer le cache d'une requête récente.
+              if (
+                currentRequest !== requestId.current ||
+                networkStatusRef.current === 'offline'
+              ) {
+                return false;
+              }
+
+              return setItem(
                 STORAGE_KEYS.WEATHER_CACHE,
                 cache
-              ),
+              );
+            },
           },
 
-          distanceKm
+          distanceKm,
+
+          { forceOffline }
         );
 
-        // Seule la derniere requete
-        // peut modifier le contexte.
         if (currentRequest === requestId.current) {
           setState({
             ...result,
@@ -69,29 +106,112 @@ export function WeatherProvider({ children }) {
         }
 
         return result;
-      } finally {
+      } catch (error) {
         if (currentRequest === requestId.current) {
           setState((previous) => ({
             ...previous,
             loading: false,
+            error:
+              error?.message ||
+              'Impossible de récupérer la météo.',
           }));
         }
+
+        throw error;
       }
     },
 
     []
   );
 
-  // Charger la meteo au lancement.
-  useEffect(() => {
-    refreshWeather().catch((error) => {
-      console.warn('[WeatherContext]', error.message);
+  /**
+   * Actualisation automatique avec gestion des erreurs.
+   */
+  const refreshAutomatically = useCallback(() => {
+    refreshWeather(lastDistance.current).catch((error) => {
+      if (__DEV__) {
+        console.warn(
+          '[WeatherContext]',
+          error.message
+        );
+      }
     });
+  }, [refreshWeather]);
+
+  /**
+   * Reçoit les changements de connexion détectés par NetInfo.
+   */
+  const updateNetworkStatus = useCallback(
+    (connection) => {
+      const previous = networkStatusRef.current;
+
+      const next = getNetworkStatus(
+        connection,
+        previous
+      );
+
+      // Aucun changement : aucune requête supplémentaire.
+      if (next === previous) {
+        return;
+      }
+
+      networkStatusRef.current = next;
+      setNetworkStatus(next);
+
+      // Perte de connexion : cache local.
+      // Retour de connexion : API Open-Meteo.
+      refreshAutomatically();
+    },
+
+    [refreshAutomatically]
+  );
+
+  /**
+   * Chargement de secours si NetInfo n'a pas encore
+   * fourni d'état réseau au démarrage.
+   */
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!hasStarted.current) {
+        refreshAutomatically();
+      }
+    }, 400);
 
     return () => {
-      requestId.current++;
+      clearTimeout(timer);
+invalidateRequests();
+      hasStarted.current = false;
+      networkStatusRef.current = 'unknown';
     };
-  }, [refreshWeather]);
+}, [refreshAutomatically, invalidateRequests]);
+  /**
+   * Si le cache expire pendant que l'application reste ouverte,
+   * recalcule la recommandation avec les données disponibles.
+   */
+  useEffect(() => {
+    if (
+      !state.isOfflineFallback ||
+      !Number.isFinite(state.cacheExpiresAt)
+    ) {
+      return undefined;
+    }
+
+    const remainingTime = Math.max(
+      0,
+      state.cacheExpiresAt - Date.now()
+    );
+
+    const timer = setTimeout(
+      refreshAutomatically,
+      remainingTime + 10
+    );
+
+    return () => clearTimeout(timer);
+  }, [
+    state.isOfflineFallback,
+    state.cacheExpiresAt,
+    refreshAutomatically,
+  ]);
 
   const value = useMemo(
     () => ({
@@ -99,11 +219,24 @@ export function WeatherProvider({ children }) {
       recommendation: state.recommendation,
       loading: state.loading,
       error: state.error,
+
       isOfflineFallback: state.isOfflineFallback,
+
+      networkStatus,
+
+      isOffline: networkStatus === 'offline',
+
       refreshWeather,
+
+      updateNetworkStatus,
     }),
 
-    [state, refreshWeather]
+    [
+      state,
+      networkStatus,
+      refreshWeather,
+      updateNetworkStatus,
+    ]
   );
 
   return (
@@ -113,15 +246,12 @@ export function WeatherProvider({ children }) {
   );
 }
 
-/**
- * Hook pour acceder au contexte meteo.
- */
 export function useWeather() {
   const context = useContext(WeatherContext);
 
   if (!context) {
     throw new Error(
-      'useWeather doit etre utilise dans WeatherProvider.'
+      'useWeather doit être utilisé dans WeatherProvider.'
     );
   }
 

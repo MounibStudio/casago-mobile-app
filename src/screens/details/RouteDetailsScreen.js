@@ -148,7 +148,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.card}>
-                <View style={styles.titleRow}>
+          <View style={styles.titleRow}>
           <Text style={[styles.title, styles.titleText]}>
             {route.from.label} → {route.to.label}
           </Text>
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     ...typography.h2,
     color: colors.text,
   },
-    titleRow: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,

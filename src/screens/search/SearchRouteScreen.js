@@ -33,6 +33,8 @@ const MIN_LENGTH = 3; // comme geocodingService
 const normalize = (text) =>
   text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
+const isValidRecent = (item) => Boolean(item?.from?.label && item?.to?.label);
+
 /** Suggestions locales (aucun appel réseau) : lieux des recherches récentes puis noms d'arrêts. */
 function getSuggestions(text, recents) {
   const query = normalize(text);
@@ -42,7 +44,7 @@ function getSuggestions(text, recents) {
   }
 
   const places = recents.flatMap((item) =>
-    item?.from?.label && item?.to?.label ? [item.from, item.to] : []
+    isValidRecent(item) ? [item.from, item.to] : []
   );
   const candidates = [...places, ...STOPS];
   const seen = new Set();
@@ -115,7 +117,7 @@ export default function SearchRouteScreen({ navigation }) {
 
       getItem(STORAGE_KEYS.RECENT_SEARCHES, []).then((saved) => {
         if (active) {
-          setRecents(Array.isArray(saved) ? saved : []);
+          setRecents(Array.isArray(saved) ? saved.filter(isValidRecent) : []);
         }
       });
 

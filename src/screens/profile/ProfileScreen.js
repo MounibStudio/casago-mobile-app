@@ -600,7 +600,7 @@ export default function ProfileScreen() {
             <StatItem
               icon="bus-outline"
               value={stopsCount}
-              label="Lignes"
+              label="Lignes / Arrêts"
             />
 
             <StatItem
@@ -721,7 +721,7 @@ export default function ProfileScreen() {
                   stopsCount > 1
                     ? 's'
                     : ''
-                }/arrêt${
+                } & arrêt${
                   stopsCount > 1
                     ? 's'
                     : ''

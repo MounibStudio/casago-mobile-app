@@ -1,7 +1,8 @@
 import React, { useLayoutEffect } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import RouteStepItem from '../../components/transport/RouteStepItem';
+import { useFavorites } from '../../context/FavoritesContext';
 import { useWeather } from '../../context/WeatherContext';
 import {
   casablancaLines,
@@ -103,6 +104,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   // Favori (FavoritesContext, #20) en priorité, sinon résultat d'une recherche (#22) : même format.
   const route = params.favoriteRoute ?? params.route;
   const { weather, isOffline, isOfflineFallback } = useWeather();
+  const { isRouteFavorite, toggleRouteFavorite } = useFavorites();
 
   // Affiche le titre fourni (trajet ou ligne favorite) dans l'en-tête.
   useLayoutEffect(() => {
@@ -137,6 +139,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
     : null;
   const steps = route.steps ?? [];
   const estimates = route.estimates ?? [];
+  const isFavorite = isRouteFavorite(route);
   const stopMatches = [route.from, route.to].map((place) => ({
     label: place.label,
     lines: findLinesByStopName(place.label),
@@ -145,9 +148,26 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.card}>
-        <Text style={styles.title}>
-          {route.from.label} → {route.to.label}
-        </Text>
+                <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.titleText]}>
+            {route.from.label} → {route.to.label}
+          </Text>
+          {/* Sauvegarde le trajet complet (étapes comprises) dans @casago_favorites, via FavoritesContext. */}
+          <Pressable
+            style={styles.favoriteButton}
+            onPress={() => toggleRouteFavorite(route)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isFavorite }}
+            accessibilityLabel={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          >
+            <Ionicons
+              name={isFavorite ? 'star' : 'star-outline'}
+              size={26}
+              color={isFavorite ? colors.warning : colors.textSecondary}
+            />
+          </Pressable>
+        </View>
         <Text style={styles.summary}>
           {[route.distanceText, route.durationText && `${route.durationText} à pied`]
             .filter(Boolean)
@@ -231,6 +251,22 @@ const styles = StyleSheet.create({
   title: {
     ...typography.h2,
     color: colors.text,
+  },
+    titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  titleText: {
+    flex: 1,
+  },
+  favoriteButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -spacing.xs,
+    marginRight: -spacing.xs,
   },
   summary: {
     ...typography.bodyMedium,

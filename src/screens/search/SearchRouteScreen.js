@@ -12,7 +12,7 @@ import { colors, radius, spacing, typography } from '../../theme';
 
 const TYPE_ICONS = { tramway: 'train-outline', busway: 'bus-outline', bus: 'bus-outline' };
 
-/** Arrêts uniques avec les types de transport qui les desservent (Al Qods : tramway et busway). */
+/** Arrêts uniques avec les types de transport qui les desservent (ex. Hay Tissir : tramway et bus). */
 const STOPS = [
   ...casablancaLines.reduce((byName, line) => {
     for (const stop of line.stops) {

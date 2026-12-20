@@ -209,7 +209,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
       ) : null}
 
       <Section title="Arrêts du réseau">
-      {stopMatches.map(({ label, nearest, lines }) => (
+          {stopMatches.map(({ label, nearest, lines }) => (
           <Text key={label} style={styles.stopLine}>
             <Text style={styles.stopName}>{label}</Text>
             {nearest

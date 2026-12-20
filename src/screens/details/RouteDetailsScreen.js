@@ -102,7 +102,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   const params = navRoute?.params ?? {};
   // Favori (FavoritesContext, #20) en priorité, sinon résultat d'une recherche (#22) : même format.
   const route = params.favoriteRoute ?? params.route;
-  const { weather } = useWeather();
+  const { weather, isOffline, isOfflineFallback } = useWeather();
 
   // Affiche le titre fourni (trajet ou ligne favorite) dans l'en-tête.
   useLayoutEffect(() => {
@@ -130,7 +130,11 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
 
   // Les favoris migrés de l'ancien format peuvent ne pas avoir de distance : pas de conseil inventé.
   const hasDistance = Number.isFinite(route.distanceMeters);
-  const advice = hasDistance ? getRecommendation(weather, route.distanceMeters / 1000) : null;
+  const advice = hasDistance
+    ? getRecommendation(weather, route.distanceMeters / 1000, {
+        isOffline: isOffline || isOfflineFallback,
+      })
+    : null;
   const steps = route.steps ?? [];
   const estimates = route.estimates ?? [];
   const stopMatches = [route.from, route.to].map((place) => ({

@@ -9,6 +9,8 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const favoritesScreen = read('src/screens/favorites/FavoritesScreen.js');
 const linesScreen = read('src/screens/lines/LinesStopsScreen.js');
 const detailsScreen = read('src/screens/details/RouteDetailsScreen.js');
+const app = read('App.js');
+const offlineNotice = read('src/components/common/OfflineNotice.js');
 
 const NETWORK_IMPORT = /from\s+['"][^'"]*(services\/|apiClient|axios)[^'"]*['"]|fetch\s*\(|axios\./;
 
@@ -68,6 +70,17 @@ test('RouteDetails resout une ligne favorite localement', () => {
 
 test('RouteDetails affiche le titre fourni dans l en-tete', () => {
   assert.match(detailsScreen, /setOptions\(\{\s*title:\s*params\.title\s*\}\)/);
+});
+
+test('RouteDetails applique le mode hors-ligne a la recommandation', () => {
+  assert.match(detailsScreen, /isOffline:\s*isOffline\s*\|\|\s*isOfflineFallback/);
+});
+
+test('App monte le bandeau global OfflineNotice sur NetInfo', () => {
+  assert.match(app, /import OfflineNotice from '\.\/src\/components\/common\/OfflineNotice'/);
+  assert.match(app, /<OfflineNotice\s*\/>/);
+  assert.match(offlineNotice, /NetInfo\.addEventListener/);
+  assert.match(offlineNotice, /Mode hors-ligne/);
 });
 
 console.log('\n=== ERGONOMIE MOBILE ===');

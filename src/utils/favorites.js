@@ -104,7 +104,8 @@ export function createLineFavorite(lineId, addedAt = Date.now()) {
 
 /**
  * Construit un favori d'arret appartenant a une ligne précise.
- * La clé composite evite de fusionner `Al Qods` (T3) et `Al Qods` (BW1).
+ * La clé composite evite de fusionner un même nom sur deux lignes
+ * (`Place de la Victoire` sur T3/L56, `Hay Tissir` sur T2/T4/L38).
  *
  * @param {string} lineId
  * @param {string} stopName

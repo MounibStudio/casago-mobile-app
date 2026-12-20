@@ -9,6 +9,8 @@ import {
   getLineById,
   LINE_TYPE_LABELS,
 } from '../../data/casablancaLines';
+import { findNearestStop } from '../../data/stopCoordinates';
+import { formatDistance } from '../../utils/formatters';
 import { getRecommendation } from '../../utils/recommendationEngine';
 import { colors, radius, spacing, typography } from '../../theme';
 
@@ -140,8 +142,10 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   const steps = route.steps ?? [];
   const estimates = route.estimates ?? [];
   const isFavorite = isRouteFavorite(route);
+    // Arrêt le plus proche par GPS (#43) ; repli sur le nom si le lieu ou les arrêts n'ont pas de coordonnées.
   const stopMatches = [route.from, route.to].map((place) => ({
     label: place.label,
+    nearest: findNearestStop(place.latitude, place.longitude),
     lines: findLinesByStopName(place.label),
   }));
 
@@ -205,12 +209,16 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
       ) : null}
 
       <Section title="Arrêts du réseau">
-        {stopMatches.map(({ label, lines }) => (
+                {stopMatches.map(({ label, nearest, lines }) => (
           <Text key={label} style={styles.stopLine}>
             <Text style={styles.stopName}>{label}</Text>
-            {lines.length > 0
-              ? ` : ${lines.map((line) => `${line.code} (${LINE_TYPE_LABELS[line.type]})`).join(', ')}`
-              : ' : aucun arrêt de ce nom dans le réseau'}
+            {nearest
+              ? ` : arrêt le plus proche ${nearest.stopName} (${nearest.lineId}, ${
+                  LINE_TYPE_LABELS[getLineById(nearest.lineId)?.type] ?? ''
+                }) à ${formatDistance(nearest.distanceMeters)}`
+              : lines.length > 0
+                ? ` : ${lines.map((line) => `${line.code} (${LINE_TYPE_LABELS[line.type]})`).join(', ')}`
+                : ' : aucun arrêt de ce nom dans le réseau'}
           </Text>
         ))}
       </Section>

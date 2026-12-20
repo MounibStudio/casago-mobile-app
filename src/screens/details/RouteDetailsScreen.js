@@ -142,7 +142,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   const steps = route.steps ?? [];
   const estimates = route.estimates ?? [];
   const isFavorite = isRouteFavorite(route);
-    // Arrêt le plus proche par GPS (#43) ; repli sur le nom si le lieu ou les arrêts n'ont pas de coordonnées.
+  // Arrêt le plus proche par GPS (#43) ; repli sur le nom si le lieu ou les arrêts n'ont pas de coordonnées.
   const stopMatches = [route.from, route.to].map((place) => ({
     label: place.label,
     nearest: findNearestStop(place.latitude, place.longitude),
@@ -209,7 +209,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
       ) : null}
 
       <Section title="Arrêts du réseau">
-                {stopMatches.map(({ label, nearest, lines }) => (
+      {stopMatches.map(({ label, nearest, lines }) => (
           <Text key={label} style={styles.stopLine}>
             <Text style={styles.stopName}>{label}</Text>
             {nearest

@@ -41,7 +41,9 @@ function getSuggestions(text, recents) {
     return [];
   }
 
-  const places = recents.flatMap((item) => [item.from, item.to]);
+  const places = recents.flatMap((item) =>
+    item?.from?.label && item?.to?.label ? [item.from, item.to] : []
+  );
   const candidates = [...places, ...STOPS];
   const seen = new Set();
 

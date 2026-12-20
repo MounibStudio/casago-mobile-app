@@ -20,6 +20,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '../../context/AuthContext';
+import { useFavorites } from '../../context/FavoritesContext';
 import FadeInView from '../../components/common/FadeInView';
 
 import {
@@ -309,13 +310,12 @@ function StorageRow({
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
+  const { routes: favoriteRoutes, stops: favoriteStops } = useFavorites();
 
   const [preferredMode, setPreferredMode] =
     useState('Multimodale');
 
   const [stats, setStats] = useState({
-    linesCount: 0,
-    routesCount: 0,
     searchesCount: 0,
     weatherCache: null,
   });
@@ -343,24 +343,12 @@ export default function ProfileScreen() {
       const loadProfileData = async () => {
         const [
           preferences,
-          favoriteLines,
-          favoriteRoutes,
           searches,
           weatherCache,
         ] = await Promise.all([
           getItem(
             STORAGE_KEYS.PREFERENCES,
             { mode: 'Multimodale' }
-          ),
-
-          getItem(
-            STORAGE_KEYS.FAVORITE_LINES,
-            []
-          ),
-
-          getItem(
-            STORAGE_KEYS.FAVORITE_ROUTES,
-            []
           ),
 
           getItem(
@@ -393,16 +381,6 @@ export default function ProfileScreen() {
         );
 
         setStats({
-          linesCount:
-            Array.isArray(favoriteLines)
-              ? favoriteLines.length
-              : 0,
-
-          routesCount:
-            Array.isArray(favoriteRoutes)
-              ? favoriteRoutes.length
-              : 0,
-
           searchesCount:
             Array.isArray(searches)
               ? searches.length
@@ -535,9 +513,9 @@ export default function ProfileScreen() {
     );
   };
 
-  const totalFavorites =
-    stats.linesCount +
-    stats.routesCount;
+  const stopsCount = favoriteStops.length;
+  const routesCount = favoriteRoutes.length;
+  const totalFavorites = stopsCount + routesCount;
 
   const weatherStatus =
     formatWeatherStatus(
@@ -621,7 +599,7 @@ export default function ProfileScreen() {
 
             <StatItem
               icon="bus-outline"
-              value={stats.linesCount}
+              value={stopsCount}
               label="Lignes"
             />
 
@@ -739,12 +717,16 @@ export default function ProfileScreen() {
               iconBackground={colors.warningLight}
               title="Favoris enregistrés"
               subtitle={
-                `${stats.linesCount} ligne${
-                  stats.linesCount > 1
+                `${stopsCount} ligne${
+                  stopsCount > 1
                     ? 's'
                     : ''
-                } · ${stats.routesCount} trajet${
-                  stats.routesCount > 1
+                }/arrêt${
+                  stopsCount > 1
+                    ? 's'
+                    : ''
+                } · ${routesCount} trajet${
+                  routesCount > 1
                     ? 's'
                     : ''
                 }`

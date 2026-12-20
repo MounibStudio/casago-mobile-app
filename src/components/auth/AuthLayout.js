@@ -75,7 +75,7 @@ export default function AuthLayout({
           duration: 700,
           delay: 150,
           easing: Easing.bezier(0.2, 0.9, 0.2, 1),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         });
         animation.start();
       });

@@ -1,10 +1,9 @@
-
 import { CACHE_DURATIONS } from './constants.js';
 import { getRecommendation } from './recommendationEngine.js';
 
 /**
- * Verifie que le cache contient une meteo valide
- * enregistree il y a moins de 6 heures.
+ * Vérifie que le cache contient une météo valide
+ * enregistrée depuis moins de 6 heures.
  */
 export function isWeatherCacheValid(cache, now = Date.now()) {
   if (!cache?.weather || !Number.isFinite(cache.cachedAt)) {
@@ -30,7 +29,63 @@ export function isWeatherCacheValid(cache, now = Date.now()) {
 }
 
 /**
- * Recupere la meteo et gere le mode de secours.
+ * Charge la météo locale sans effectuer d'appel HTTP.
+ *
+ * Utilisé lorsque NetInfo détecte une perte de connexion
+ * ou lorsqu'un appel à Open-Meteo échoue.
+ */
+async function loadOfflineWeather(
+  readCache,
+  distanceKm,
+  errorMessage
+) {
+  let cache = null;
+
+  try {
+    cache = await readCache();
+  } catch {
+    cache = null;
+  }
+
+  const validCache = isWeatherCacheValid(cache);
+
+  const cachedWeather = validCache
+    ? cache.weather
+    : null;
+
+  const cachedAt = validCache
+    ? cache.cachedAt
+    : null;
+
+  return {
+    weather: cachedWeather,
+
+    recommendation: getRecommendation(
+      cachedWeather,
+      distanceKm,
+      {
+        isOffline: true,
+        cachedWeather,
+        cachedAt,
+      }
+    ),
+
+    error: errorMessage,
+
+    isOfflineFallback: true,
+
+    cacheExpiresAt: validCache
+      ? cachedAt + CACHE_DURATIONS.WEATHER
+      : null,
+  };
+}
+
+/**
+ * Récupère la météo et gère le mode de secours.
+ *
+ * forceOffline :
+ * - false : tentative de récupération via Open-Meteo.
+ * - true : utilisation directe du cache, sans réseau.
  */
 export async function loadWeatherState(
   {
@@ -38,62 +93,42 @@ export async function loadWeatherState(
     readCache,
     writeCache,
   },
-  distanceKm = 3
+  distanceKm = 3,
+  { forceOffline = false } = {}
 ) {
+  // Mode hors-ligne détecté par NetInfo.
+  // Aucun appel HTTP n'est effectué.
+  if (forceOffline) {
+    return loadOfflineWeather(
+      readCache,
+      distanceKm,
+      'Connexion Internet indisponible.'
+    );
+  }
+
   let weather;
 
   try {
     weather = await fetchWeather();
   } catch (error) {
-    // La requete a echoue : lecture du cache
-    let cache = null;
-
-    try {
-      cache = await readCache();
-    } catch {
-      cache = null;
-    }
-
-    const validCache = isWeatherCacheValid(cache);
-
-    const cachedWeather = validCache
-      ? cache.weather
-      : null;
-
-    const cachedAt = validCache
-      ? cache.cachedAt
-      : null;
-
-    return {
-      weather: cachedWeather,
-
-      recommendation: getRecommendation(
-        cachedWeather,
-        distanceKm,
-        {
-          isOffline: true,
-          cachedWeather,
-          cachedAt,
-        }
-      ),
-
-      error:
-        error?.message ||
-        'Impossible de recuperer la meteo.',
-
-      isOfflineFallback: true,
-    };
+    // Échec de l'API : utilisation du cache.
+    return loadOfflineWeather(
+      readCache,
+      distanceKm,
+      error?.message ||
+        'Impossible de récupérer la météo.'
+    );
   }
 
-  // La requete a reussi : sauvegarde du cache
+  // Requête réussie : sauvegarde du cache.
   try {
     await writeCache({
       weather,
       cachedAt: Date.now(),
     });
   } catch {
-    // Une erreur de stockage ne doit pas
-    // empecher l'utilisation de la meteo recue.
+    // Une erreur de stockage ne doit pas empêcher
+    // l'utilisation de la météo récupérée.
   }
 
   return {
@@ -105,6 +140,9 @@ export async function loadWeatherState(
     ),
 
     error: null,
+
     isOfflineFallback: false,
+
+    cacheExpiresAt: null,
   };
 }

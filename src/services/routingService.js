@@ -1,11 +1,9 @@
 import apiClient from './apiClient';
 import { casablancaLines, LINE_TYPES } from '../data/casablancaLines';
-import { TRANSIT_SPEEDS_KMH } from '../utils/constants';
+import { TAXI_FARE, TRANSIT_SPEEDS_KMH } from '../utils/constants';
 import { formatDistance, formatDuration } from '../utils/formatters';
 
-const ORS_DIRECTIONS_URL =
-  'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson';
-
+const ORS_BASE_URL = 'https://api.heigit.org/openrouteservice/v2/directions';
 /** Attente moyenne (s) par type de ligne : la moitié de la fréquence moyenne de ses lignes. */
 const AVERAGE_WAIT_SECONDS = Object.fromEntries(
   LINE_TYPES.map((type) => {
@@ -36,19 +34,10 @@ function estimateByMode(distanceMeters, walkingSeconds) {
 }
 
 /**
- * Calcule l'itinéraire à pied entre deux points (ORS foot-walking) et les durées estimées par mode.
- *
- * @param {{ latitude: number, longitude: number }} from Départ
- * @param {{ latitude: number, longitude: number }} to Arrivée
- * @returns {Promise<{
- *   distanceMeters: number, distanceText: string,
- *   durationSeconds: number, durationText: string,
- *   estimates: Array<{ mode: string, durationSeconds: number, durationText: string }>,
- *   steps: Array<{ instruction: string, name: string, type: number,
- *     distanceMeters: number, distanceText: string, durationSeconds: number, durationText: string }>
- * }>}
+ * Demande un trajet à OpenRouteService.
+ * `profile` : 'foot-walking' (à pied) ou 'driving-car' (en voiture).
  */
-export async function getRoute(from, to) {
+async function requestOrsRoute(profile, from, to) {
   if (!isValidPoint(from) || !isValidPoint(to)) {
     throw new Error('Départ ou arrivée invalide.');
   }
@@ -58,44 +47,76 @@ export async function getRoute(from, to) {
     throw new Error('Clé OpenRouteService manquante : vérifiez le fichier .env.');
   }
 
-  const response = await apiClient.post(
-    ORS_DIRECTIONS_URL,
-    {
-      // ORS attend [longitude, latitude] : c'est la seule conversion de toute l'app.
-      coordinates: [
-        [from.longitude, from.latitude],
-        [to.longitude, to.latitude],
-      ],
-      language: 'fr',
-    },
-    { headers: { Authorization: apiKey } }
-  );
+  const url = `${ORS_BASE_URL}/${profile}/geojson`;
+  const body = {
+    // ORS attend [longitude, latitude], dans cet ordre.
+    coordinates: [
+      [from.longitude, from.latitude],
+      [to.longitude, to.latitude],
+    ],
+    language: 'fr',
+  };
+  const response = await apiClient.post(url, body, { headers: { Authorization: apiKey } });
 
   const feature = response.data?.features?.[0];
   if (!feature) {
     throw new Error('Aucun itinéraire trouvé entre ces deux points.');
   }
 
-  const { summary = {}, segments = [] } = feature.properties ?? {};
-  const distanceMeters = summary.distance ?? 0;
-  const durationSeconds = summary.duration ?? 0;
+  const distanceMeters = feature.properties?.summary?.distance ?? 0;
+  const durationSeconds = feature.properties?.summary?.duration ?? 0;
+  const orsSteps = feature.properties?.segments?.[0]?.steps ?? [];
 
   return {
     distanceMeters,
     distanceText: formatDistance(distanceMeters),
     durationSeconds,
     durationText: formatDuration(durationSeconds),
-    estimates: estimateByMode(distanceMeters, durationSeconds),
-    steps: segments
-      .flatMap((segment) => segment.steps ?? [])
-      .map((step) => ({
-        instruction: step.instruction,
-        name: step.name,
-        type: step.type,
-        distanceMeters: step.distance,
-        distanceText: formatDistance(step.distance),
-        durationSeconds: step.duration,
-        durationText: formatDuration(step.duration),
-      })),
+    geometry: feature.geometry,
+    steps: orsSteps.map((step) => ({
+      instruction: step.instruction,
+      name: step.name,
+      type: step.type,
+      distanceMeters: step.distance,
+      distanceText: formatDistance(step.distance),
+      durationSeconds: step.duration,
+      durationText: formatDuration(step.duration),
+    })),
+  };
+}
+
+/** Trajet à pied entre deux points, avec les durées estimées des autres modes. */
+export async function getRoute(from, to) {
+  const walking = await requestOrsRoute('foot-walking', from, to);
+
+  return {
+    ...walking,
+    estimates: estimateByMode(walking.distanceMeters, walking.durationSeconds),
+  };
+}
+
+/** Prix estimé d'un Petit Taxi, en DH : { min, max }. Plus cher la nuit. */
+export function estimateTaxiFare(distanceMeters, date = new Date()) {
+  const distanceKm = distanceMeters / 1000;
+  const hour = date.getHours();
+  const isNight = hour >= TAXI_FARE.nightStartHour || hour < TAXI_FARE.nightEndHour;
+  const multiplier = isNight ? TAXI_FARE.nightMultiplier : 1;
+
+  const min = (TAXI_FARE.baseDh + distanceKm * TAXI_FARE.minPerKmDh) * multiplier;
+  const max = (TAXI_FARE.baseDh + distanceKm * TAXI_FARE.maxPerKmDh) * multiplier;
+
+  return { min: Math.round(min), max: Math.round(max) };
+}
+
+/** Trajet en Petit Taxi : la vraie route en voiture + le prix estimé. */
+async function getTaxiOption(from, to) {
+  const car = await requestOrsRoute('driving-car', from, to);
+  const costDh = estimateTaxiFare(car.distanceMeters);
+
+  return {
+    ...car,
+    mode: 'taxi',
+    costDh,
+    costText: `${costDh.min} à ${costDh.max} DH`,
   };
 }

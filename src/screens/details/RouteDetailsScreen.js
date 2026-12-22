@@ -1,6 +1,7 @@
 import React, { useLayoutEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import RouteMapCard from '../../components/transport/RouteMapCard';
 import RouteStepItem from '../../components/transport/RouteStepItem';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useWeather } from '../../context/WeatherContext';
@@ -188,6 +189,15 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
           </View>
         </View>
       ) : null}
+      {/* Tracé géographique du trajet */}
+<RouteMapCard
+  geometry={route.geometry ?? route.geojson}
+  from={route.from}
+  to={route.to}
+  stations={route.stations}
+  mode="walking"
+  isOffline={isOffline}
+/>
 
       {estimates.length > 0 ? (
         <Section title="Durée estimée par mode">

@@ -21,6 +21,7 @@ import { useWeather } from '../../context/WeatherContext';
 import { useFavorites } from '../../context/FavoritesContext';
 
 import WeatherRecommendationCard from '../../components/transport/WeatherRecommendationCard';
+import TrafficStatusCard from '../../components/transport/TrafficStatusCard';
 
 import {
   ErrorBanner,
@@ -219,7 +220,7 @@ export default function HomeScreen({ navigation }) {
             </Text>
 
             <Text style={styles.subtitle}>
-            Où allons-nous aujourd’hui ?
+              Où allons-nous aujourd’hui ?
             </Text>
           </View>
 
@@ -292,6 +293,13 @@ export default function HomeScreen({ navigation }) {
             </Text>
           </View>
         ) : null}
+
+        {/* Estimation du trafic Casablanca */}
+        <FadeInView delay={110}>
+          <TrafficStatusCard
+            recommendation={recommendation}
+          />
+        </FadeInView>
 
         {/* Recherche d'itinéraire */}
         <FadeInView delay={140}>

@@ -308,7 +308,7 @@ function StorageRow({
   );
 }
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }) {
   const { user, logout } = useAuth();
   const { routes: favoriteRoutes, stops: favoriteStops } = useFavorites();
 
@@ -678,6 +678,39 @@ export default function ProfileScreen() {
                 disabled={savingPreference}
               />
             ))}
+          </View>
+        </View>
+        </FadeInView>
+
+        {/* 3.5. INFOS PRATIQUES */}
+        <FadeInView delay={240}>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text
+              accessibilityRole="header"
+              style={styles.sectionTitle}
+            >
+              Infos pratiques
+            </Text>
+
+            <Text style={styles.sectionDescription}>
+              Préparez vos déplacements sur le réseau de Casablanca.
+            </Text>
+          </View>
+
+          <View style={styles.storageCard}>
+            <StorageRow
+              icon="business-outline"
+              iconColor={colors.primary}
+              iconBackground={colors.primaryLight}
+              title="Agences, tarifs & abonnements"
+              subtitle="Agences commerciales, grille tarifaire et cartes d'abonnement"
+              onPress={() =>
+                navigation.navigate('LignesTab', {
+                  screen: 'AgenciesSubscriptions',
+                })
+              }
+            />
           </View>
         </View>
         </FadeInView>

@@ -1,6 +1,11 @@
-import apiClient from './apiClient';
-import { casablancaLines, LINE_TYPES } from '../data/casablancaLines';
-import { findNearestStop, getDistanceBetween, getStopCoordinates } from '../data/stopCoordinates';
+import apiClient from "./apiClient";
+import { getItem, setItem } from "./storageService";
+import { casablancaLines, LINE_TYPES } from "../data/casablancaLines";
+import {
+  findNearestStop,
+  getDistanceBetween,
+  getStopCoordinates,
+} from "../data/stopCoordinates";
 import {
   MAX_WALK_TO_STOP_METERS,
   TAXI_FARE,
@@ -8,19 +13,22 @@ import {
   TRANSIT_SPEEDS_KMH,
   WALKING_DETOUR,
   WALKING_SPEED_KMH,
-} from '../utils/constants';
-import { formatDistance, formatDuration } from '../utils/formatters';
+  CACHE_DURATIONS,
+  STORAGE_KEYS,
+} from "../utils/constants";
+import { formatDistance, formatDuration } from "../utils/formatters";
 
-const ORS_BASE_URL = 'https://api.heigit.org/openrouteservice/v2/directions';
+const ORS_BASE_URL = "https://api.heigit.org/openrouteservice/v2/directions";
 /** Attente moyenne (s) par type de ligne : la moitié de la fréquence moyenne de ses lignes. */
 const AVERAGE_WAIT_SECONDS = Object.fromEntries(
   LINE_TYPES.map((type) => {
     const frequencies = casablancaLines
       .filter((line) => line.type === type)
       .map((line) => line.frequencyMin);
-    const averageMin = frequencies.reduce((sum, value) => sum + value, 0) / frequencies.length;
+    const averageMin =
+      frequencies.reduce((sum, value) => sum + value, 0) / frequencies.length;
     return [type, (averageMin / 2) * 60];
-  })
+  }),
 );
 
 function isValidPoint(point) {
@@ -32,13 +40,16 @@ function estimateByMode(distanceMeters, walkingSeconds) {
   const transit = LINE_TYPES.map((type) => ({
     mode: type,
     durationSeconds:
-      (distanceMeters / 1000 / TRANSIT_SPEEDS_KMH[type]) * 3600 + AVERAGE_WAIT_SECONDS[type],
+      (distanceMeters / 1000 / TRANSIT_SPEEDS_KMH[type]) * 3600 +
+      AVERAGE_WAIT_SECONDS[type],
   }));
 
-  return [{ mode: 'walking', durationSeconds: walkingSeconds }, ...transit].map((estimate) => ({
-    ...estimate,
-    durationText: formatDuration(estimate.durationSeconds),
-  }));
+  return [{ mode: "walking", durationSeconds: walkingSeconds }, ...transit].map(
+    (estimate) => ({
+      ...estimate,
+      durationText: formatDuration(estimate.durationSeconds),
+    }),
+  );
 }
 
 /**
@@ -47,12 +58,14 @@ function estimateByMode(distanceMeters, walkingSeconds) {
  */
 async function requestOrsRoute(profile, from, to) {
   if (!isValidPoint(from) || !isValidPoint(to)) {
-    throw new Error('Départ ou arrivée invalide.');
+    throw new Error("Départ ou arrivée invalide.");
   }
 
   const apiKey = process.env.EXPO_PUBLIC_ORS_API_KEY;
   if (!apiKey) {
-    throw new Error('Clé OpenRouteService manquante : vérifiez le fichier .env.');
+    throw new Error(
+      "Clé OpenRouteService manquante : vérifiez le fichier .env.",
+    );
   }
 
   const url = `${ORS_BASE_URL}/${profile}/geojson`;
@@ -62,13 +75,15 @@ async function requestOrsRoute(profile, from, to) {
       [from.longitude, from.latitude],
       [to.longitude, to.latitude],
     ],
-    language: 'fr',
+    language: "fr",
   };
-  const response = await apiClient.post(url, body, { headers: { Authorization: apiKey } });
+  const response = await apiClient.post(url, body, {
+    headers: { Authorization: apiKey },
+  });
 
   const feature = response.data?.features?.[0];
   if (!feature) {
-    throw new Error('Aucun itinéraire trouvé entre ces deux points.');
+    throw new Error("Aucun itinéraire trouvé entre ces deux points.");
   }
 
   const distanceMeters = feature.properties?.summary?.distance ?? 0;
@@ -95,7 +110,7 @@ async function requestOrsRoute(profile, from, to) {
 
 /** Trajet à pied entre deux points, avec les durées estimées des autres modes. */
 export async function getRoute(from, to) {
-  const walking = await requestOrsRoute('foot-walking', from, to);
+  const walking = await getOrsRoute("foot-walking", from, to);
 
   return {
     ...walking,
@@ -107,23 +122,26 @@ export async function getRoute(from, to) {
 export function estimateTaxiFare(distanceMeters, date = new Date()) {
   const distanceKm = distanceMeters / 1000;
   const hour = date.getHours();
-  const isNight = hour >= TAXI_FARE.nightStartHour || hour < TAXI_FARE.nightEndHour;
+  const isNight =
+    hour >= TAXI_FARE.nightStartHour || hour < TAXI_FARE.nightEndHour;
   const multiplier = isNight ? TAXI_FARE.nightMultiplier : 1;
 
-  const min = (TAXI_FARE.baseDh + distanceKm * TAXI_FARE.minPerKmDh) * multiplier;
-  const max = (TAXI_FARE.baseDh + distanceKm * TAXI_FARE.maxPerKmDh) * multiplier;
+  const min =
+    (TAXI_FARE.baseDh + distanceKm * TAXI_FARE.minPerKmDh) * multiplier;
+  const max =
+    (TAXI_FARE.baseDh + distanceKm * TAXI_FARE.maxPerKmDh) * multiplier;
 
   return { min: Math.round(min), max: Math.round(max) };
 }
 
 /** Trajet en Petit Taxi : la vraie route en voiture + le prix estimé. */
 async function getTaxiOption(from, to) {
-  const car = await requestOrsRoute('driving-car', from, to);
+  const car = await getOrsRoute("driving-car", from, to);
   const costDh = estimateTaxiFare(car.distanceMeters);
 
   return {
     ...car,
-    mode: 'taxi',
+    mode: "taxi",
     costDh,
     costText: `${costDh.min} à ${costDh.max} DH`,
   };
@@ -170,7 +188,7 @@ function getRideMeters(stations) {
       previous.latitude,
       previous.longitude,
       current.latitude,
-      current.longitude
+      current.longitude,
     );
   }
   return total;
@@ -187,7 +205,10 @@ function buildLineTrip(line, from, to) {
 
   const walkToStart = start.distanceMeters * WALKING_DETOUR;
   const walkToEnd = end.distanceMeters * WALKING_DETOUR;
-  if (walkToStart > MAX_WALK_TO_STOP_METERS || walkToEnd > MAX_WALK_TO_STOP_METERS) {
+  if (
+    walkToStart > MAX_WALK_TO_STOP_METERS ||
+    walkToEnd > MAX_WALK_TO_STOP_METERS
+  ) {
     return null;
   }
 
@@ -195,31 +216,35 @@ function buildLineTrip(line, from, to) {
   const stopCount = stations.length - 1;
   const rideMeters = getRideMeters(stations);
   const waitSeconds = (line.frequencyMin / 2) * 60;
-  const rideSeconds = waitSeconds + travelSeconds(rideMeters, TRANSIT_SPEEDS_KMH[line.type]);
+  const rideSeconds =
+    waitSeconds + travelSeconds(rideMeters, TRANSIT_SPEEDS_KMH[line.type]);
 
   const steps = [
     createStep(
-      'walking',
+      "walking",
       `Marchez jusqu'à la station ${start.stopName}`,
       walkToStart,
-      travelSeconds(walkToStart, WALKING_SPEED_KMH)
+      travelSeconds(walkToStart, WALKING_SPEED_KMH),
     ),
     createStep(
       line.type,
-      `Prenez ${line.code} de ${start.stopName} à ${end.stopName} (${stopCount} arrêt${stopCount > 1 ? 's' : ''})`,
+      `Prenez ${line.code} de ${start.stopName} à ${end.stopName} (${stopCount} arrêt${stopCount > 1 ? "s" : ""})`,
       rideMeters,
-      rideSeconds
+      rideSeconds,
     ),
     createStep(
-      'walking',
+      "walking",
       `Marchez de ${end.stopName} jusqu'à l'arrivée`,
       walkToEnd,
-      travelSeconds(walkToEnd, WALKING_SPEED_KMH)
+      travelSeconds(walkToEnd, WALKING_SPEED_KMH),
     ),
   ];
 
   const totalMeters = walkToStart + rideMeters + walkToEnd;
-  const totalSeconds = steps.reduce((sum, step) => sum + step.durationSeconds, 0);
+  const totalSeconds = steps.reduce(
+    (sum, step) => sum + step.durationSeconds,
+    0,
+  );
 
   return {
     mode: line.type,
@@ -234,8 +259,11 @@ function buildLineTrip(line, from, to) {
     costDh: TICKET_PRICES_DH[line.type],
     costText: `${TICKET_PRICES_DH[line.type]} DH`,
     geometry: {
-      type: 'LineString',
-      coordinates: [from, ...stations, to].map((point) => [point.longitude, point.latitude]),
+      type: "LineString",
+      coordinates: [from, ...stations, to].map((point) => [
+        point.longitude,
+        point.latitude,
+      ]),
     },
   };
 }
@@ -249,4 +277,48 @@ export function getTransitOption(type, from, to) {
     .sort((a, b) => a.durationSeconds - b.durationSeconds);
 
   return trips[0] ?? null;
+}
+
+/** Trajet à pied : gratuit. */
+async function getWalkingOption(from, to) {
+  const walking = await getOrsRoute("foot-walking", from, to);
+
+  return { ...walking, mode: "walking", costDh: 0, costText: "Gratuit" };
+}
+
+/** Toutes les options de trajet dans une seule liste : marche, taxi, tramway, busway, bus. */
+export async function getTripOptions(from, to) {
+  const [walking, taxi] = await Promise.all([
+    getWalkingOption(from, to),
+    getTaxiOption(from, to).catch(() => null),
+  ]);
+  const transit = LINE_TYPES.map((type) => getTransitOption(type, from, to));
+
+  return [walking, taxi, ...transit].filter((option) => option !== null);
+}
+
+/** Une entrée du cache est valable pendant 24 h. */
+function isFresh(entry) {
+  return Date.now() - entry.savedAt < CACHE_DURATIONS.ROUTING;
+}
+
+/** Trajet ORS avec cache : on n'appelle Internet que si le trajet n'est pas déjà enregistré. */
+async function getOrsRoute(profile, from, to) {
+  const storageKey = `${STORAGE_KEYS.ROUTING_CACHE}_${profile}`;
+  const tripKey = `${from?.latitude},${from?.longitude}>${to?.latitude},${to?.longitude}`;
+  const cache = (await getItem(storageKey, {})) || {};
+
+  if (cache[tripKey] && isFresh(cache[tripKey])) {
+    return cache[tripKey].route;
+  }
+
+  const route = await requestOrsRoute(profile, from, to);
+
+  const freshEntries = Object.entries(cache).filter(([, entry]) => isFresh(entry));
+  await setItem(storageKey, {
+    ...Object.fromEntries(freshEntries),
+    [tripKey]: { savedAt: Date.now(), route },
+  });
+
+  return route;
 }

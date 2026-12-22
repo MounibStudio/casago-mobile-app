@@ -126,6 +126,24 @@ export default function LinesStopsScreen({ navigation }) {
         ) : null}
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Agences, tarifs et abonnements"
+        onPress={() => navigation.navigate('AgenciesSubscriptions')}
+        style={({ pressed }) => [styles.infoBanner, pressed && styles.infoBannerPressed]}
+      >
+        <View style={styles.infoBannerIcon}>
+          <Ionicons name="business-outline" size={22} color={colors.primary} />
+        </View>
+        <View style={styles.infoBannerText}>
+          <Text style={styles.infoBannerTitle}>Agences, tarifs & abonnements</Text>
+          <Text style={styles.infoBannerSubtitle}>
+            Horaires des agences, grille tarifaire et cartes d'abonnement hors-ligne
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+      </Pressable>
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -217,6 +235,43 @@ const styles = StyleSheet.create({
   filtersScroll: {
     flexGrow: 0,
     flexShrink: 0,
+  },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.ms,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.md,
+    padding: spacing.ms,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  infoBannerPressed: {
+    opacity: 0.8,
+  },
+  infoBannerIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+  },
+  infoBannerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xxs,
+  },
+  infoBannerTitle: {
+    ...typography.bodyMedium,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  infoBannerSubtitle: {
+    ...typography.caption,
+    color: colors.textSecondary,
   },
   filtersRow: {
     alignItems: 'center',

@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import HomeScreen from '../screens/home/HomeScreen';
 import SearchRouteScreen from '../screens/search/SearchRouteScreen';
 import LinesStopsScreen from '../screens/lines/LinesStopsScreen';
+import AgenciesSubscriptionsScreen from '../screens/lines/AgenciesSubscriptionsScreen';
 import FavoritesScreen from '../screens/favorites/FavoritesScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import RouteDetailsScreen from '../screens/details/RouteDetailsScreen';
@@ -69,6 +70,14 @@ function createTabStack(screenName, MainComponent, title) {
           component={RouteDetailsScreen}
           options={{
             title: 'Détails du trajet',
+          }}
+        />
+
+        <Stack.Screen
+          name="AgenciesSubscriptions"
+          component={AgenciesSubscriptionsScreen}
+          options={{
+            title: 'Agences & Tarifs',
           }}
         />
       </Stack.Navigator>

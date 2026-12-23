@@ -191,7 +191,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
         isOffline: isOffline || isOfflineFallback,
       })
     : null;
-   // Options classées (vide pour un favori), puis le trajet choisi : carte touchée, sinon la première.
+  // Options classées (vide pour un favori), puis le trajet choisi : carte touchée, sinon la première.
   const rushHour = getRushHour();
   const allOptions = params.options ?? [];
   const filteredOptions = filterOptions(allOptions, { maxBudget, hideLongWalk, hideTaxi });
@@ -310,7 +310,6 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
             ))}
           </View>
         </Section>
-
       ) : estimates.length > 0 ? (
         <Section title="Durée estimée par mode">
           {estimates.map((estimate) => (
@@ -390,7 +389,7 @@ const styles = StyleSheet.create({
   options: {
     gap: spacing.sm,
   },
-    chips: {
+  chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',

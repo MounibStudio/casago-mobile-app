@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { CustomButton, CustomInput, ErrorBanner } from '../../components/common';
+import GpsLocationButton from '../../components/transport/GpsLocationButton';
 import { casablancaLines, LINE_TYPE_LABELS } from '../../data/casablancaLines';
 import { searchAddress } from '../../services/geocodingService';
 import { getRoute, getTripOptions } from '../../services/routingService';
@@ -151,6 +152,13 @@ export default function SearchRouteScreen({ navigation }) {
     setError(null);
   }
 
+  function selectGpsOrigin(place) {
+    setFrom({ text: place.label, place });
+    setErrors((current) => ({ ...current, from: undefined }));
+    setError(null);
+    setActiveField(null);
+  }
+
   async function search(start = from, end = to) {
     if (loading) {
       return;
@@ -235,7 +243,11 @@ export default function SearchRouteScreen({ navigation }) {
             onSubmitEditing={() => toInputRef.current?.focus()}
             autoCapitalize="words"
             autoCorrect={false}
+            containerStyle={styles.fromInput}
           />
+          <View style={styles.gpsRow}>
+            <GpsLocationButton disabled={loading} onSelectLocation={selectGpsOrigin} />
+          </View>
           <CustomInput
             ref={toInputRef}
             label="Arrivée"
@@ -368,6 +380,12 @@ const styles = StyleSheet.create({
   },
   fields: {
     flex: 1,
+  },
+  fromInput: {
+    marginBottom: spacing.xs,
+  },
+  gpsRow: {
+    marginBottom: spacing.md,
   },
   swap: {
     width: 44,

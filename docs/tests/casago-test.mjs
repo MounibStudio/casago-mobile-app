@@ -125,6 +125,7 @@ await test('Favoris : clés normalisées, toggle et migration', () => {
 // 5. GPS, arrêts et préférences
 await test('GPS et préférences : zone Casablanca, arrêt proche et critères', () => {
   assert.equal(isInsideCasablanca(33.5931, -7.6192), true);
+  assert.equal(isInsideCasablanca(33.55, -7.7575), true); // Ouest BW2 (Ouled Azzouz)
   assert.equal(isInsideCasablanca(34.0209, -6.8416), false);
   assert.deepEqual(normalizePreferences(null), DEFAULT_PREFERENCES);
   assert.deepEqual(normalizePreferences('Tramway'), { mode: 'Tramway', criterion: 'Pertinent' });

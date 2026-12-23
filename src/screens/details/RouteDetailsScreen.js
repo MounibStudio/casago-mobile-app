@@ -1,5 +1,5 @@
-import React, { useLayoutEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import RouteMapCard from '../../components/transport/RouteMapCard';
 import RouteStepItem from '../../components/transport/RouteStepItem';
@@ -12,6 +12,9 @@ import {
   LINE_TYPE_LABELS,
 } from '../../data/casablancaLines';
 import { findNearestStop } from '../../data/stopCoordinates';
+import { getItem } from '../../services/storageService';
+import { STORAGE_KEYS } from '../../utils/constants';
+import { normalizePreferences } from '../../utils/locationHelpers';
 import { formatDistance } from '../../utils/formatters';
 import { getRecommendation } from '../../utils/recommendationEngine';
 import { getRushHour, rankTripOptions } from '../../utils/rushHourEngine';
@@ -20,6 +23,40 @@ import { colors, radius, spacing, typography } from '../../theme';
 const MODE_LABELS = { walking: 'Marche', ...LINE_TYPE_LABELS };
 const MODE_ICONS = { walking: 'walk', tramway: 'train-outline', busway: 'bus-outline', bus: 'bus-outline' };
 const MODE_COLORS = { walking: colors.transport.WALK, ...colors.transport };
+
+const CRITERIA = [
+  { id: 'Pertinent', label: 'Plus pertinent' },
+  { id: 'Moins cher', label: 'Moins cher' },
+  { id: 'Plus rapide', label: 'Plus rapide' },
+];
+const LONG_WALK_METERS = 2000;
+
+/** Garde seulement les trajets qui respectent les filtres choisis. */
+function filterOptions(options, { maxBudget, hideLongWalk, hideTaxi }) {
+  return options.filter((option) => {
+    const price = option.costDh.max ?? option.costDh;
+    const isLongWalk = option.mode === 'walking' && option.distanceMeters > LONG_WALK_METERS;
+
+    if (maxBudget !== '' && price > Number(maxBudget)) return false;
+    if (hideLongWalk && isLongWalk) return false;
+    if (hideTaxi && option.mode === 'taxi') return false;
+    return true;
+  });
+}
+
+/** Petit bouton de tri ou de filtre, bleu quand il est actif. */
+function Chip({ label, active, onPress }) {
+  return (
+    <Pressable
+      style={[styles.chip, active && styles.chipActive]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+    >
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
 
 const normalize = (text) =>
   String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -111,6 +148,17 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   const { weather, isOffline, isOfflineFallback } = useWeather();
   const { isRouteFavorite, toggleRouteFavorite } = useFavorites();
   const [selectedMode, setSelectedMode] = useState(null);
+  const [criterion, setCriterion] = useState('Pertinent');
+  const [maxBudget, setMaxBudget] = useState('');
+  const [hideLongWalk, setHideLongWalk] = useState(false);
+  const [hideTaxi, setHideTaxi] = useState(false);
+
+  // Au premier affichage, on prend le critère préféré choisi dans le Profil (#50).
+  useEffect(() => {
+    getItem(STORAGE_KEYS.PREFERENCES).then((saved) => {
+      setCriterion(normalizePreferences(saved).criterion);
+    });
+  }, []);
 
   // Affiche le titre fourni (trajet ou ligne favorite) dans l'en-tête.
   useLayoutEffect(() => {
@@ -145,7 +193,13 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
     : null;
    // Options classées (vide pour un favori), puis le trajet choisi : carte touchée, sinon la première.
   const rushHour = getRushHour();
-  const options = rankTripOptions(params.options, { weather, rushHour });
+  const allOptions = params.options ?? [];
+  const filteredOptions = filterOptions(allOptions, { maxBudget, hideLongWalk, hideTaxi });
+  const options = rankTripOptions(filteredOptions, {
+    weather,
+    rushHour,
+    preferredCriterion: criterion,
+  });
   const trip = options.find((option) => option.mode === selectedMode) ?? options[0] ?? route;
   const steps = trip.steps ?? [];
   const estimates = route.estimates ?? [];
@@ -206,8 +260,44 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
         isOffline={isOffline}
       />
 
-      {options.length > 0 ? (
+      {allOptions.length > 0 ? (
         <Section title="Comparer les trajets">
+          <View style={styles.chips}>
+            {CRITERIA.map((item) => (
+              <Chip
+                key={item.id}
+                label={item.label}
+                active={criterion === item.id}
+                onPress={() => {
+                  setCriterion(item.id);
+                  setSelectedMode(null);
+                }}
+              />
+            ))}
+          </View>
+
+          <View style={styles.chips}>
+            <TextInput
+              style={styles.budget}
+              value={maxBudget}
+              onChangeText={(text) => setMaxBudget(text.replace(/[^0-9]/g, ''))}
+              placeholder="Budget max (DH)"
+              placeholderTextColor={colors.textSecondary}
+              keyboardType="numeric"
+              accessibilityLabel="Budget maximum en dirhams"
+            />
+            <Chip
+              label="Sans marche > 2 km"
+              active={hideLongWalk}
+              onPress={() => setHideLongWalk(!hideLongWalk)}
+            />
+            <Chip label="Sans Petit Taxi" active={hideTaxi} onPress={() => setHideTaxi(!hideTaxi)} />
+          </View>
+
+          {options.length === 0 ? (
+            <Text style={styles.muted}>Aucun trajet ne correspond à vos filtres.</Text>
+          ) : null}
+
           <View style={styles.options}>
             {options.map((option) => (
               <TripOptionCard
@@ -220,7 +310,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
             ))}
           </View>
         </Section>
-        
+
       ) : estimates.length > 0 ? (
         <Section title="Durée estimée par mode">
           {estimates.map((estimate) => (
@@ -256,7 +346,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
       </Section>
 
       {steps.length > 0 ? (
-                <Section title="Feuille de route">
+        <Section title="Feuille de route">
           {steps.map((step, index) => (
             <RouteStepItem
               key={index}
@@ -299,6 +389,42 @@ const styles = StyleSheet.create({
   },
   options: {
     gap: spacing.sm,
+  },
+    chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.ms,
+  },
+  chip: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.ms,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: {
+    ...typography.label,
+    color: colors.text,
+  },
+  chipTextActive: {
+    color: colors.onPrimary,
+  },
+  budget: {
+    ...typography.label,
+    width: 150,
+    minHeight: 40,
+    paddingHorizontal: spacing.ms,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.text,
   },
   titleRow: {
     flexDirection: 'row',

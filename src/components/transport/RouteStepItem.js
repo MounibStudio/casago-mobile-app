@@ -6,7 +6,7 @@ import { colors, spacing, typography } from '../../theme';
 const NODE_SIZE = 32;
 
 /** Icône par mode de transport (les étapes OpenRouteService sont toutes à pied). */
-const MODE_ICONS = { walking: 'walk', tramway: 'train', busway: 'bus', bus: 'bus' };
+const MODE_ICONS = { walking: 'walk', taxi: 'car', tramway: 'train', busway: 'bus', bus: 'bus' };
 
 /** Types d'instruction ORS qui sont un virage : une flèche vers le haut, tournée de N degrés. */
 const TURN_ANGLES = { 0: -90, 1: 90, 2: -135, 3: 135, 4: -45, 5: 45, 6: 0, 12: -30, 13: 30 };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,15 +17,6 @@ import { colors } from '../theme';
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-// Style commun de l'en-tête pour tous les écrans Stack
-const STACK_OPTIONS = {
-  headerStyle: { backgroundColor: colors.deep },
-  headerTintColor: colors.onPrimary,
-  headerTitleStyle: { fontSize: 18, fontWeight: '700' },
-  headerTitleAlign: 'center',
-  contentStyle: { backgroundColor: colors.background },
-};
-
 // Icône pleine quand l'onglet est actif, contour sinon
 const TAB_ICONS = {
   AccueilTab: ['home', 'home-outline'],
@@ -38,7 +30,7 @@ const TAB_ICONS = {
 function createTabStack(screenName, MainComponent, title) {
   return function TabStack() {
     return (
-      <Stack.Navigator screenOptions={STACK_OPTIONS}>
+      <Stack.Navigator screenOptions={stackScreenOptions}>
         <Stack.Screen name={screenName} component={MainComponent} options={{ title }} />
         <Stack.Screen name="RouteDetails" component={RouteDetailsScreen} options={{ title: 'Détails du trajet' }} />
         <Stack.Screen name="AgenciesSubscriptions" component={AgenciesSubscriptionsScreen} options={{ title: 'Agences & Tarifs' }} />
@@ -63,14 +55,8 @@ export default function MainTabNavigator() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarHideOnKeyboard: true,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 60,
-          paddingBottom: 6,
-          paddingTop: 4,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabBarLabel,
         tabBarIcon: ({ focused, color }) => {
           const [active, inactive] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
           return <Ionicons name={focused ? active : inactive} size={22} color={color} />;
@@ -84,8 +70,31 @@ export default function MainTabNavigator() {
       <Tab.Screen
         name="ProfilTab"
         component={ProfileScreen}
-        options={{ title: 'Profil', headerShown: true, ...STACK_OPTIONS }}
+        options={{ title: 'Profil', headerShown: true, ...stackScreenOptions }}
       />
     </Tab.Navigator>
   );
 }
+
+// Tous les styles et options visuelles regroupés en bas du fichier
+const styles = StyleSheet.create({
+  header: { backgroundColor: colors.deep },
+  headerTitle: { fontSize: 18, fontWeight: '700' },
+  scene: { backgroundColor: colors.background },
+  tabBar: {
+    backgroundColor: colors.surface,
+    borderTopColor: colors.border,
+    height: 60,
+    paddingBottom: 6,
+    paddingTop: 4,
+  },
+  tabBarLabel: { fontSize: 11, fontWeight: '600' },
+});
+
+const stackScreenOptions = {
+  headerStyle: styles.header,
+  headerTintColor: colors.onPrimary,
+  headerTitleStyle: styles.headerTitle,
+  headerTitleAlign: 'center',
+  contentStyle: styles.scene,
+};

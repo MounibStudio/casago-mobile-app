@@ -1,71 +1,43 @@
-
-import React, { useRef, useState } from 'react';
-
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-} from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import AuthLayout from '../../components/auth/AuthLayout';
-import {
-  CustomButton,
-  CustomInput,
-} from '../../components/common';
-
+import { CustomButton, CustomInput } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { validateLoginForm } from '../../utils/validators';
+import { colors, spacing, typography } from '../../theme';
 
-import {
-  colors,
-  spacing,
-  typography,
-} from '../../theme';
-
+/**
+ * Écran de connexion (TP2 : formulaire ; TP4 : useState + useAuth ; TP5 : chargement / erreur).
+ */
 export default function LoginScreen({ navigation }) {
   const { login } = useAuth();
 
-  const passwordRef = useRef(null);
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
   const [fieldErrors, setFieldErrors] = useState({});
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Supprimer les erreurs pendant la saisie
   const clearFieldError = (field) => {
-    setFieldErrors((previous) => ({
-      ...previous,
-      [field]: undefined,
-    }));
-
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
     setAuthError('');
   };
 
-  // Connexion avec la logique existante
+  // Valide les champs puis appelle login() depuis AuthContext
   const handleLogin = async () => {
     if (submitting) return;
 
-    const { isValid, errors } =
-      validateLoginForm({ email, password });
-
+    const { isValid, errors } = validateLoginForm({ email, password });
     setFieldErrors(errors);
     setAuthError('');
-
-    if (!isValid) {
-      return;
-    }
+    if (!isValid) return;
 
     setSubmitting(true);
-
     try {
       await login(email, password);
     } catch (error) {
-      setAuthError(
-        error.message || 'Connexion impossible.'
-      );
+      setAuthError(error.message || 'Connexion impossible.');
     } finally {
       setSubmitting(false);
     }
@@ -78,26 +50,13 @@ export default function LoginScreen({ navigation }) {
       errorBanner={authError}
       footer={
         <>
-          <Text style={styles.footerText}>
-            Nouveau sur CasaGo ?
-          </Text>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={submitting}
-            onPress={() =>
-              navigation.navigate('Register')
-            }
-            style={styles.footerButton}
-          >
-            <Text style={styles.footerLink}>
-              Créer un compte
-            </Text>
+          <Text style={styles.footerText}>Nouveau sur CasaGo ?</Text>
+          <Pressable disabled={submitting} onPress={() => navigation.navigate('Register')}>
+            <Text style={styles.footerLink}>Créer un compte</Text>
           </Pressable>
         </>
       }
     >
-
       <CustomInput
         label="Adresse e-mail"
         icon="mail-outline"
@@ -110,17 +69,11 @@ export default function LoginScreen({ navigation }) {
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="email"
-        returnKeyType="next"
-        onSubmitEditing={() =>
-          passwordRef.current?.focus()
-        }
         editable={!submitting}
         error={fieldErrors.email}
       />
 
       <CustomInput
-        ref={passwordRef}
         label="Mot de passe"
         icon="lock-closed-outline"
         value={password}
@@ -131,10 +84,6 @@ export default function LoginScreen({ navigation }) {
         placeholder="Votre mot de passe"
         secureTextEntry
         autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="current-password"
-        returnKeyType="go"
-        onSubmitEditing={handleLogin}
         editable={!submitting}
         error={fieldErrors.password}
       />
@@ -146,30 +95,13 @@ export default function LoginScreen({ navigation }) {
         style={styles.submitButton}
         testID="login-submit"
       />
-
     </AuthLayout>
   );
 }
 
+// Tous les styles regroupés en bas du fichier
 const styles = StyleSheet.create({
-  submitButton: {
-    marginTop: spacing.sm,
-  },
-
-  footerText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-
-  footerButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-  },
-
-  footerLink: {
-    ...typography.caption,
-    fontWeight: '700',
-    color: colors.primary,
-  },
+  submitButton: { marginTop: spacing.sm },
+  footerText: { ...typography.caption, color: colors.textSecondary },
+  footerLink: { ...typography.caption, fontWeight: '700', color: colors.primary, padding: spacing.xs },
 });

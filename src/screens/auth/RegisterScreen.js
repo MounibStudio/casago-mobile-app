@@ -1,82 +1,50 @@
-
-import React, { useRef, useState } from 'react';
-
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-} from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import AuthLayout from '../../components/auth/AuthLayout';
-
-import {
-  CustomButton,
-  CustomInput,
-} from '../../components/common';
-
+import { CustomButton, CustomInput } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { validateRegisterForm } from '../../utils/validators';
+import { colors, spacing, typography } from '../../theme';
 
-import {
-  colors,
-  spacing,
-  typography,
-} from '../../theme';
-
+/**
+ * Écran d'inscription (TP2 : formulaire ; TP4 : useState + useAuth ; TP6 : sauvegarde locale).
+ */
 export default function RegisterScreen({ navigation }) {
   const { register } = useAuth();
-
-  const emailRef = useRef(null);
-  const passwordRef = useRef(null);
-  const confirmPasswordRef = useRef(null);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] =
-    useState('');
-
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Supprimer les erreurs pendant la saisie
   const clearFieldError = (field) => {
-    setFieldErrors((previous) => ({
-      ...previous,
-      [field]: undefined,
-    }));
-
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
     setAuthError('');
   };
 
-  // Inscription avec la logique existante
+  // Valide le formulaire puis crée le compte dans AuthContext
   const handleRegister = async () => {
     if (submitting) return;
 
-    const { isValid, errors } =
-      validateRegisterForm({
-        fullName,
-        email,
-        password,
-        confirmPassword,
-      });
-
+    const { isValid, errors } = validateRegisterForm({
+      fullName,
+      email,
+      password,
+      confirmPassword,
+    });
     setFieldErrors(errors);
     setAuthError('');
-
-    if (!isValid) {
-      return;
-    }
+    if (!isValid) return;
 
     setSubmitting(true);
-
     try {
       await register(fullName, email, password);
     } catch (error) {
-      setAuthError(
-        error.message || 'Inscription impossible.'
-      );
+      setAuthError(error.message || 'Inscription impossible.');
     } finally {
       setSubmitting(false);
     }
@@ -87,31 +55,16 @@ export default function RegisterScreen({ navigation }) {
       title="Créer un compte."
       subtitle="Retrouvez vos trajets et vos lignes préférées, même hors-ligne."
       errorBanner={authError}
-      onBack={
-        submitting
-          ? undefined
-          : () => navigation.goBack()
-      }
+      onBack={submitting ? undefined : () => navigation.goBack()}
       footer={
         <>
-          <Text style={styles.footerText}>
-            Déjà inscrit ?
-          </Text>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={submitting}
-            onPress={() => navigation.goBack()}
-            style={styles.footerButton}
-          >
-            <Text style={styles.footerLink}>
-              Se connecter
-            </Text>
+          <Text style={styles.footerText}>Déjà inscrit ?</Text>
+          <Pressable disabled={submitting} onPress={() => navigation.goBack()}>
+            <Text style={styles.footerLink}>Se connecter</Text>
           </Pressable>
         </>
       }
     >
-
       <CustomInput
         label="Nom complet"
         icon="person-outline"
@@ -122,17 +75,11 @@ export default function RegisterScreen({ navigation }) {
         }}
         placeholder="Votre nom et prénom"
         autoCapitalize="words"
-        autoComplete="name"
-        returnKeyType="next"
-        onSubmitEditing={() =>
-          emailRef.current?.focus()
-        }
         editable={!submitting}
         error={fieldErrors.fullName}
       />
 
       <CustomInput
-        ref={emailRef}
         label="Adresse e-mail"
         icon="mail-outline"
         value={email}
@@ -143,18 +90,11 @@ export default function RegisterScreen({ navigation }) {
         placeholder="exemple@email.com"
         keyboardType="email-address"
         autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="email"
-        returnKeyType="next"
-        onSubmitEditing={() =>
-          passwordRef.current?.focus()
-        }
         editable={!submitting}
         error={fieldErrors.email}
       />
 
       <CustomInput
-        ref={passwordRef}
         label="Mot de passe"
         icon="lock-closed-outline"
         value={password}
@@ -166,18 +106,11 @@ export default function RegisterScreen({ navigation }) {
         placeholder="Minimum 6 caractères"
         secureTextEntry
         autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="new-password"
-        returnKeyType="next"
-        onSubmitEditing={() =>
-          confirmPasswordRef.current?.focus()
-        }
         editable={!submitting}
         error={fieldErrors.password}
       />
 
       <CustomInput
-        ref={confirmPasswordRef}
         label="Confirmer le mot de passe"
         icon="lock-closed-outline"
         value={confirmPassword}
@@ -188,10 +121,6 @@ export default function RegisterScreen({ navigation }) {
         placeholder="Répétez votre mot de passe"
         secureTextEntry
         autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="new-password"
-        returnKeyType="go"
-        onSubmitEditing={handleRegister}
         editable={!submitting}
         error={fieldErrors.confirmPassword}
       />
@@ -203,30 +132,13 @@ export default function RegisterScreen({ navigation }) {
         style={styles.submitButton}
         testID="register-submit"
       />
-
     </AuthLayout>
   );
 }
 
+// Tous les styles regroupés en bas du fichier
 const styles = StyleSheet.create({
-  submitButton: {
-    marginTop: spacing.sm,
-  },
-
-  footerText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-
-  footerButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-  },
-
-  footerLink: {
-    ...typography.caption,
-    fontWeight: '700',
-    color: colors.primary,
-  },
+  submitButton: { marginTop: spacing.sm },
+  footerText: { ...typography.caption, color: colors.textSecondary },
+  footerLink: { ...typography.caption, fontWeight: '700', color: colors.primary, padding: spacing.xs },
 });

@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -12,35 +11,13 @@ import AgenciesSubscriptionsScreen from '../screens/lines/AgenciesSubscriptionsS
 import FavoritesScreen from '../screens/favorites/FavoritesScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import RouteDetailsScreen from '../screens/details/RouteDetailsScreen';
-import FloatingTabBar from './FloatingTabBar';
+import { colors } from '../theme';
 
-import { colors, typography } from '../theme';
-
+// Navigateurs React Navigation (TP3 : Bottom Tabs + Stack imbriqués)
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-// Configuration commune des en-tetes
-const STACK_SCREEN_OPTIONS = {
-  headerStyle: {
-    backgroundColor: colors.deep,
-  },
-
-  headerTintColor: colors.onPrimary,
-
-  headerTitleStyle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-
-  headerTitleAlign: 'center',
-  headerShadowVisible: false,
-
-  contentStyle: {
-    backgroundColor: colors.background,
-  },
-};
-
-// Icones actives et inactives des onglets
+// Icône pleine quand l'onglet est actif, contour sinon
 const TAB_ICONS = {
   AccueilTab: ['home', 'home-outline'],
   ItineraireTab: ['navigate', 'navigate-outline'],
@@ -49,186 +26,75 @@ const TAB_ICONS = {
   ProfilTab: ['person', 'person-outline'],
 };
 
-/**
- * Cree une pile de navigation pour chaque onglet.
- * Les noms des routes existantes sont conserves.
- */
+// Crée une pile Stack par onglet pour ouvrir Détails ou Agences sans quitter l'onglet
 function createTabStack(screenName, MainComponent, title) {
   return function TabStack() {
     return (
-      <Stack.Navigator
-        screenOptions={STACK_SCREEN_OPTIONS}
-      >
-        <Stack.Screen
-          name={screenName}
-          component={MainComponent}
-          options={{ title }}
-        />
-
-        <Stack.Screen
-          name="RouteDetails"
-          component={RouteDetailsScreen}
-          options={{
-            title: 'Détails du trajet',
-          }}
-        />
-
-        <Stack.Screen
-          name="AgenciesSubscriptions"
-          component={AgenciesSubscriptionsScreen}
-          options={{
-            title: 'Agences & Tarifs',
-          }}
-        />
+      <Stack.Navigator screenOptions={stackScreenOptions}>
+        <Stack.Screen name={screenName} component={MainComponent} options={{ title }} />
+        <Stack.Screen name="RouteDetails" component={RouteDetailsScreen} options={{ title: 'Détails du trajet' }} />
+        <Stack.Screen name="AgenciesSubscriptions" component={AgenciesSubscriptionsScreen} options={{ title: 'Agences & Tarifs' }} />
       </Stack.Navigator>
     );
   };
 }
 
-// Piles de navigation principales
-const HomeStack = createTabStack(
-  'Home',
-  HomeScreen,
-  'CasaGo'
-);
-
-const SearchStack = createTabStack(
-  'SearchRoute',
-  SearchRouteScreen,
-  'Itinéraire'
-);
-
-const LinesStack = createTabStack(
-  'LinesStops',
-  LinesStopsScreen,
-  'Lignes & Arrêts'
-);
-
-const FavoritesStack = createTabStack(
-  'Favorites',
-  FavoritesScreen,
-  'Favoris'
-);
+const HomeStack = createTabStack('Home', HomeScreen, 'CasaGo');
+const SearchStack = createTabStack('SearchRoute', SearchRouteScreen, 'Itinéraire');
+const LinesStack = createTabStack('LinesStops', LinesStopsScreen, 'Lignes & Arrêts');
+const FavoritesStack = createTabStack('Favorites', FavoritesScreen, 'Favoris');
 
 /**
- * Navigation principale CasaGo.
- * Design System : Atlantic Blue.
+ * Navigation principale de l'application (5 onglets en bas).
  */
 export default function MainTabNavigator() {
   return (
     <Tab.Navigator
-      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
-
-        // Couleurs des onglets
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
-
-        // Configuration des titres
-        tabBarShowLabel: true,
-        tabBarLabelPosition: 'below-icon',
-        tabBarLabelStyle: styles.tabBarLabel,
-
-        // Configuration de la barre
-        tabBarStyle: styles.tabBar,
-        tabBarItemStyle: styles.tabBarItem,
-
-        // Masquer la barre pendant la saisie
         tabBarHideOnKeyboard: true,
-
-        // Icones de navigation
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabBarLabel,
         tabBarIcon: ({ focused, color }) => {
-          const [activeIcon, inactiveIcon] =
-            TAB_ICONS[route.name] ||
-            ['ellipse', 'ellipse-outline'];
-
-          return (
-            <Ionicons
-              name={focused ? activeIcon : inactiveIcon}
-              size={24}
-              color={color}
-            />
-          );
+          const [active, inactive] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
+          return <Ionicons name={focused ? active : inactive} size={22} color={color} />;
         },
       })}
     >
-      <Tab.Screen
-        name="AccueilTab"
-        component={HomeStack}
-        options={{
-          title: 'Accueil',
-          tabBarAccessibilityLabel: 'Accueil CasaGo',
-        }}
-      />
-
-      <Tab.Screen
-        name="ItineraireTab"
-        component={SearchStack}
-        options={{
-          title: 'Itinéraire',
-          tabBarAccessibilityLabel: 'Rechercher un itinéraire',
-        }}
-      />
-
-      <Tab.Screen
-        name="LignesTab"
-        component={LinesStack}
-        options={{
-          title: 'Lignes',
-          tabBarAccessibilityLabel: 'Lignes et arrêts',
-        }}
-      />
-
-      <Tab.Screen
-        name="FavorisTab"
-        component={FavoritesStack}
-        options={{
-          title: 'Favoris',
-          tabBarAccessibilityLabel: 'Mes favoris',
-        }}
-      />
-
+      <Tab.Screen name="AccueilTab" component={HomeStack} options={{ title: 'Accueil' }} />
+      <Tab.Screen name="ItineraireTab" component={SearchStack} options={{ title: 'Itinéraire' }} />
+      <Tab.Screen name="LignesTab" component={LinesStack} options={{ title: 'Lignes' }} />
+      <Tab.Screen name="FavorisTab" component={FavoritesStack} options={{ title: 'Favoris' }} />
       <Tab.Screen
         name="ProfilTab"
         component={ProfileScreen}
-        options={{
-          title: 'Profil',
-          headerShown: true,
-          ...STACK_SCREEN_OPTIONS,
-          tabBarAccessibilityLabel: 'Mon profil',
-        }}
+        options={{ title: 'Profil', headerShown: true, ...stackScreenOptions }}
       />
     </Tab.Navigator>
   );
 }
 
-// Styles centralises
+// Tous les styles et options visuelles regroupés en bas du fichier
 const styles = StyleSheet.create({
+  header: { backgroundColor: colors.deep },
+  headerTitle: { fontSize: 18, fontWeight: '700' },
+  scene: { backgroundColor: colors.background },
   tabBar: {
     backgroundColor: colors.surface,
-
-    borderTopWidth: 1,
     borderTopColor: colors.border,
-
-    shadowColor: colors.secondary,
-    shadowOffset: {
-      width: 0,
-      height: -2,
-    },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-
-    elevation: 3,
+    height: 60,
+    paddingBottom: 6,
+    paddingTop: 4,
   },
-
-  tabBarLabel: {
-    ...typography.navigation,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-
-  tabBarItem: {
-    paddingHorizontal: 2,
-  },
+  tabBarLabel: { fontSize: 11, fontWeight: '600' },
 });
+
+const stackScreenOptions = {
+  headerStyle: styles.header,
+  headerTintColor: colors.onPrimary,
+  headerTitleStyle: styles.headerTitle,
+  headerTitleAlign: 'center',
+  contentStyle: styles.scene,
+};

@@ -1,70 +1,20 @@
-
 import React from 'react';
-
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import {
-  colors,
-  spacing,
-  typography,
-} from '../../theme';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { colors, spacing, typography } from '../../theme';
 
 /**
- * Indicateur de chargement commun CasaGo.
+ * Roue de chargement centrée avec message optionnel (TP5 : ActivityIndicator).
  */
-export default function LoadingSpinner({
-  message,
-  size = 'large',
-  style,
-}) {
+export default function LoadingSpinner({ message, size = 'large', style }) {
   return (
     <View style={[styles.container, style]}>
-      <ActivityIndicator
-        size={size}
-        color={colors.primary}
-        accessibilityRole="progressbar"
-        accessibilityLabel={
-          message || 'Chargement en cours'
-        }
-        accessibilityState={{
-          busy: true,
-        }}
-      />
-
-      {message ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={styles.message}
-        >
-          {message}
-        </Text>
-      ) : null}
+      <ActivityIndicator size={size} color={colors.primary} />
+      {message ? <Text style={styles.message}>{message}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-
-    alignItems: 'center',
-    justifyContent: 'center',
-
-    padding: spacing.lg,
-    gap: spacing.ms,
-  },
-
-  message: {
-    ...typography.bodyMedium,
-
-    color: colors.textSecondary,
-
-    textAlign: 'center',
-    maxWidth: 320,
-  },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
+  message: { ...typography.bodyMedium, color: colors.textSecondary, textAlign: 'center' },
 });

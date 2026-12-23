@@ -1,85 +1,41 @@
-
-import React, {
-  forwardRef,
-  useState,
-} from 'react';
-
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-
-import {
-  colors,
-  radius,
-  spacing,
-  typography,
-} from '../../theme';
+import { colors, radius, spacing, typography } from '../../theme';
 
 /**
- * Champ de saisie reutilisable CasaGo.
- * Gestion du focus, des erreurs et des mots de passe.
+ * Champ de saisie réutilisable avec libellé, icône, erreur et option mot de passe (TP2 + TP4).
  */
-const CustomInput = forwardRef(function CustomInput(
-  {
-    label,
-    value,
-    onChangeText,
-    error,
-    secureTextEntry = false,
-    placeholder,
-    style,
-    containerStyle,
-    onFocus,
-    onBlur,
-    icon = null,
-    editable = true,
-    accessibilityLabel,
-    placeholderTextColor = colors.textMuted,
-    ...rest
-  },
-  ref
-) {
-  const [isFocused, setIsFocused] =
-    useState(false);
-
-  const [isPasswordHidden, setIsPasswordHidden] =
-    useState(true);
-
-  const hasError = Boolean(error);
-
-  const handleFocus = (event) => {
-    setIsFocused(true);
-    onFocus?.(event);
-  };
-
-  const handleBlur = (event) => {
-    setIsFocused(false);
-    onBlur?.(event);
-  };
+export default function CustomInput({
+  label,
+  value,
+  onChangeText,
+  error,
+  secureTextEntry = false,
+  icon,
+  containerStyle,
+  style,
+  editable = true,
+  placeholder,
+  placeholderTextColor = colors.textMuted,
+  onFocus,
+  onBlur,
+  ref,
+  ...rest
+}) {
+  // États locaux : focus visuel et affichage du mot de passe (TP4 : useState)
+  const [isFocused, setIsFocused] = useState(false);
+  const [isPasswordHidden, setIsPasswordHidden] = useState(true);
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label ? (
-        <Text style={styles.label}>
-          {label}
-        </Text>
-      ) : null}
+      {label ? <Text style={styles.label}>{label}</Text> : null}
 
       <View
         style={[
           styles.field,
-
           isFocused && styles.fieldFocused,
-
-          hasError && styles.fieldError,
-
+          Boolean(error) && styles.fieldError,
           !editable && styles.fieldDisabled,
         ]}
       >
@@ -87,181 +43,68 @@ const CustomInput = forwardRef(function CustomInput(
           <Ionicons
             name={icon}
             size={20}
-            color={
-              hasError
-                ? colors.error
-                : isFocused
-                  ? colors.primary
-                  : colors.textSecondary
-            }
+            color={error ? colors.error : isFocused ? colors.primary : colors.textSecondary}
           />
         ) : null}
 
         <TextInput
           {...rest}
           ref={ref}
-          accessibilityLabel={
-            accessibilityLabel || label
-          }
-          style={[
-            styles.input,
-            Platform.OS === 'web' &&
-              styles.webInput,
-            style,
-          ]}
+          style={[styles.input, style]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={
-            placeholderTextColor
-          }
-          selectionColor={colors.primary}
+          placeholderTextColor={placeholderTextColor}
           editable={editable}
-          secureTextEntry={
-            secureTextEntry && isPasswordHidden
-          }
-          onFocus={handleFocus}
-          onBlur={handleBlur}
+          secureTextEntry={secureTextEntry && isPasswordHidden}
+          onFocus={(event) => {
+            setIsFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setIsFocused(false);
+            onBlur?.(event);
+          }}
         />
 
         {secureTextEntry ? (
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              isPasswordHidden
-                ? 'Afficher le mot de passe'
-                : 'Masquer le mot de passe'
-            }
-            accessibilityState={{
-              disabled: !editable,
-            }}
             disabled={!editable}
-            onPress={() =>
-              setIsPasswordHidden(
-                (hidden) => !hidden
-              )
-            }
-            style={({ pressed }) => [
-              styles.passwordToggle,
-
-              pressed && {
-                backgroundColor:
-                  colors.primaryLight,
-              },
-            ]}
+            onPress={() => setIsPasswordHidden((hidden) => !hidden)}
+            style={styles.eyeButton}
           >
             <Ionicons
-              name={
-                isPasswordHidden
-                  ? 'eye-outline'
-                  : 'eye-off-outline'
-              }
-              size={21}
-              color={
-                isFocused
-                  ? colors.primary
-                  : colors.textSecondary
-              }
+              name={isPasswordHidden ? 'eye-outline' : 'eye-off-outline'}
+              size={20}
+              color={isFocused ? colors.primary : colors.textSecondary}
             />
           </Pressable>
         ) : null}
       </View>
 
-      {hasError ? (
-        <View style={styles.errorRow}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={16}
-            color={colors.error}
-          />
-
-          <Text
-            accessibilityLiveRegion="polite"
-            style={styles.error}
-          >
-            {error}
-          </Text>
-        </View>
-      ) : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
-});
-
-export default CustomInput;
+}
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: spacing.md,
-  },
-
-  label: {
-    ...typography.label,
-    color: colors.text,
-    marginBottom: spacing.sm,
-  },
-
+  container: { marginBottom: spacing.md },
+  label: { ...typography.label, color: colors.text, marginBottom: spacing.xs },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-
     gap: spacing.sm,
-    minHeight: 54,
-
-    paddingHorizontal: spacing.ms,
-
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-  },
-
-  fieldFocused: {
-    borderColor: colors.focus,
-  },
-
-  fieldError: {
-    borderColor: colors.error,
-  },
-
-  fieldDisabled: {
+    minHeight: 50,
+    paddingHorizontal: spacing.md,
     backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
   },
-
-  input: {
-    ...typography.body,
-
-    flex: 1,
-    minWidth: 0,
-
-    color: colors.text,
-    paddingVertical: spacing.ms,
-  },
-
-  webInput: {
-    outlineStyle: 'none',
-  },
-
-  passwordToggle: {
-    minWidth: 44,
-    minHeight: 44,
-
-    borderRadius: radius.sm,
-
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-
-  error: {
-    ...typography.caption,
-    color: colors.error,
-    flex: 1,
-  },
+  fieldFocused: { borderColor: colors.primary, backgroundColor: colors.surface },
+  fieldError: { borderColor: colors.error, backgroundColor: colors.surface },
+  fieldDisabled: { opacity: 0.6 },
+  input: { flex: 1, ...typography.body, color: colors.text, paddingVertical: spacing.sm },
+  eyeButton: { padding: spacing.xs },
+  error: { ...typography.caption, color: colors.error, marginTop: spacing.xs },
 });

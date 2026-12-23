@@ -364,7 +364,7 @@ const EARTH_RADIUS_M = 6371000;
 const toRadians = (degrees) => (degrees * Math.PI) / 180;
 
 /** Distance à vol d'oiseau en mètres (formule de haversine). */
-function distanceMeters(lat1, lng1, lat2, lng2) {
+export function getDistanceBetween(lat1, lng1, lat2, lng2) {
   const dLat = toRadians(lat2 - lat1);
   const dLng = toRadians(lng2 - lng1);
   const h =
@@ -407,7 +407,7 @@ export function findNearestStop(lat, lng, lineId) {
       continue;
     }
 
-    const distance = distanceMeters(lat, lng, coords.latitude, coords.longitude);
+    const distance = getDistanceBetween(lat, lng, coords.latitude, coords.longitude);
 
     if (!nearest || distance < nearest.distanceMeters) {
       nearest = {

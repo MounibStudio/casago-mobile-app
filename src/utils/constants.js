@@ -45,3 +45,24 @@ export const TRANSIT_SPEEDS_KMH = {
   busway: 18,
   bus: 12,
 };
+
+/**
+ * Tarif indicatif du Petit Taxi à Casablanca (#48), en dirhams.
+ * Deux prix au km pour donner une fourchette : le vrai prix est celui du compteur.
+ */
+export const TAXI_FARE = {
+  baseDh: 7,
+  minPerKmDh: 2,
+  maxPerKmDh: 3,
+  nightMultiplier: 1.5,
+  nightStartHour: 21,
+  nightEndHour: 6,
+};
+
+/** Prix d'un voyage en DH par type de transport (#48). */
+export const TICKET_PRICES_DH = { tramway: 6, busway: 6, bus: 5 };
+
+/** Marche jusqu'aux stations : estimation, sans appel réseau (#48). */
+export const WALKING_SPEED_KMH = 5;
+export const WALKING_DETOUR = 1.3; // les rues sont plus longues que la ligne droite
+export const MAX_WALK_TO_STOP_METERS = 1500;

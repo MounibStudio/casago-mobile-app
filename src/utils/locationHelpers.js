@@ -7,7 +7,7 @@
 export const CASABLANCA_BOUNDS = {
   minLatitude: 33.45,
   maxLatitude: 33.68,
-  minLongitude: -7.75,
+  minLongitude: -7.77,
   maxLongitude: -7.42,
 };
 

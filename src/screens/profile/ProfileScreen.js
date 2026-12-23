@@ -35,6 +35,11 @@ import {
 } from '../../utils/constants';
 
 import {
+  DEFAULT_PREFERENCES,
+  normalizePreferences,
+} from '../../utils/locationHelpers';
+
+import {
   colors,
   radius,
   spacing,
@@ -70,6 +75,31 @@ const MOBILITY_MODES = [
     icon: 'git-branch-outline',
     tint: colors.primary,
     background: colors.primaryLight,
+  },
+];
+
+// Criteres de classement preferes pour les trajets (#50)
+const TRIP_CRITERIA = [
+  {
+    id: 'Pertinent',
+    label: 'Plus pertinent',
+    icon: 'sparkles-outline',
+    tint: colors.primary,
+    background: colors.primaryLight,
+  },
+  {
+    id: 'Moins cher',
+    label: 'Moins cher',
+    icon: 'cash-outline',
+    tint: colors.success,
+    background: colors.successLight,
+  },
+  {
+    id: 'Plus rapide',
+    label: 'Plus rapide',
+    icon: 'flash-outline',
+    tint: colors.warningDark,
+    background: colors.warningLight,
   },
 ];
 
@@ -313,7 +343,10 @@ export default function ProfileScreen({ navigation }) {
   const { routes: favoriteRoutes, stops: favoriteStops } = useFavorites();
 
   const [preferredMode, setPreferredMode] =
-    useState('Multimodale');
+    useState(DEFAULT_PREFERENCES.mode);
+
+  const [preferredCriterion, setPreferredCriterion] =
+    useState(DEFAULT_PREFERENCES.criterion);
 
   const [stats, setStats] = useState({
     searchesCount: 0,
@@ -348,7 +381,7 @@ export default function ProfileScreen({ navigation }) {
         ] = await Promise.all([
           getItem(
             STORAGE_KEYS.PREFERENCES,
-            { mode: 'Multimodale' }
+            DEFAULT_PREFERENCES
           ),
 
           getItem(
@@ -364,20 +397,12 @@ export default function ProfileScreen({ navigation }) {
 
         if (!isActive) return;
 
-        const savedMode =
-          typeof preferences === 'string'
-            ? preferences
-            : preferences?.mode;
+        const cleanPrefs =
+          normalizePreferences(preferences);
 
-        const validMode =
-          MOBILITY_MODES.some(
-            (item) => item.id === savedMode
-          );
-
-        setPreferredMode(
-          validMode
-            ? savedMode
-            : 'Multimodale'
+        setPreferredMode(cleanPrefs.mode);
+        setPreferredCriterion(
+          cleanPrefs.criterion
         );
 
         setStats({
@@ -413,22 +438,20 @@ export default function ProfileScreen({ navigation }) {
     );
   };
 
-  // Enregistrer le transport prefere
-  const handleSelectMode = async (mode) => {
-    if (
-      savingPreference ||
-      mode === preferredMode
-    ) {
-      return;
-    }
-
+  // Enregistrer mode et critere ensemble dans @casago_preferences
+  const savePreferences = async (
+    nextMode,
+    nextCriterion,
+    feedbackText
+  ) => {
     setSavingPreference(true);
 
     try {
       const saved = await setItem(
         STORAGE_KEYS.PREFERENCES,
         {
-          mode,
+          mode: nextMode,
+          criterion: nextCriterion,
           updatedAt:
             new Date().toISOString(),
         }
@@ -443,11 +466,12 @@ export default function ProfileScreen({ navigation }) {
         return;
       }
 
-      setPreferredMode(mode);
-
-      showFeedback(
-        `Mode favori : ${mode}`
+      setPreferredMode(nextMode);
+      setPreferredCriterion(
+        nextCriterion
       );
+
+      showFeedback(feedbackText);
     } catch {
       showFeedback(
         'Impossible d’enregistrer la préférence.',
@@ -456,6 +480,40 @@ export default function ProfileScreen({ navigation }) {
     } finally {
       setSavingPreference(false);
     }
+  };
+
+  // Enregistrer le transport prefere
+  const handleSelectMode = async (mode) => {
+    if (
+      savingPreference ||
+      mode === preferredMode
+    ) {
+      return;
+    }
+
+    await savePreferences(
+      mode,
+      preferredCriterion,
+      `Mode favori : ${mode}`
+    );
+  };
+
+  // Enregistrer le critere de trajet prefere
+  const handleSelectCriterion = async (
+    criterion
+  ) => {
+    if (
+      savingPreference ||
+      criterion === preferredCriterion
+    ) {
+      return;
+    }
+
+    await savePreferences(
+      preferredMode,
+      criterion,
+      `Critère favori : ${criterion}`
+    );
   };
 
   // Vider uniquement l'historique des recherches
@@ -675,6 +733,41 @@ export default function ProfileScreen({ navigation }) {
                   preferredMode === item.id
                 }
                 onSelect={handleSelectMode}
+                disabled={savingPreference}
+              />
+            ))}
+          </View>
+        </View>
+        </FadeInView>
+
+        {/* 3.2. CRITERE DE TRAJET PREFERE */}
+        <FadeInView delay={220}>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text
+              accessibilityRole="header"
+              style={styles.sectionTitle}
+            >
+              Critère de trajet préféré
+            </Text>
+
+            <Text style={styles.sectionDescription}>
+              Tri proposé par défaut lors de vos
+              recherches d’itinéraires.
+            </Text>
+          </View>
+
+          <View style={styles.mobilityGrid}>
+            {TRIP_CRITERIA.map((item) => (
+              <MobilityOption
+                key={item.id}
+                item={item}
+                selected={
+                  preferredCriterion === item.id
+                }
+                onSelect={
+                  handleSelectCriterion
+                }
                 disabled={savingPreference}
               />
             ))}

@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FavoriteItemCard from '../../components/transport/FavoriteItemCard';
 import { CustomButton, LoadingSpinner } from '../../components/common';
-import FadeInView from '../../components/common/FadeInView';
 import { useFavorites } from '../../context/FavoritesContext';
 import { getLineById } from '../../data/casablancaLines';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -115,7 +114,7 @@ export default function FavoritesScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <FadeInView style={styles.header}>
+      <View style={styles.header}>
         <Text style={styles.title}>Mes favoris</Text>
 
         <View
@@ -131,7 +130,7 @@ export default function FavoritesScreen({ navigation }) {
             </Text>
           </View>
         </View>
-      </FadeInView>
+      </View>
 
       <View style={styles.segmentBar} accessibilityRole="tablist">
         {SEGMENTS.map((item) => {

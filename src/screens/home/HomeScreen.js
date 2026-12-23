@@ -25,7 +25,6 @@ import TrafficStatusCard from '../../components/transport/TrafficStatusCard';
 
 import {
   ErrorBanner,
-  FadeInView,
   LoadingSpinner,
 } from '../../components/common';
 
@@ -199,7 +198,7 @@ export default function HomeScreen({ navigation }) {
         }
       >
         {/* Salutation */}
-        <FadeInView style={styles.header}>
+        <View style={styles.header}>
           <View style={styles.greeting}>
             <View style={styles.cityRow}>
               <Ionicons
@@ -245,10 +244,10 @@ export default function HomeScreen({ navigation }) {
               color={colors.primary}
             />
           </Pressable>
-        </FadeInView>
+        </View>
 
         {/* Météo et recommandation */}
-        <FadeInView delay={70}>
+        <View>
           {initialLoading ? (
             <View style={styles.loadingCard}>
               <LoadingSpinner
@@ -263,7 +262,7 @@ export default function HomeScreen({ navigation }) {
               isOfflineFallback={isOfflineFallback}
             />
           )}
-        </FadeInView>
+        </View>
 
         {/* Gestion des erreurs */}
         {(refreshError || (error && !isOfflineFallback)) ? (
@@ -295,14 +294,14 @@ export default function HomeScreen({ navigation }) {
         ) : null}
 
         {/* Estimation du trafic Casablanca */}
-        <FadeInView delay={110}>
+        <View>
           <TrafficStatusCard
             recommendation={recommendation}
           />
-        </FadeInView>
+        </View>
 
         {/* Recherche d'itinéraire */}
-        <FadeInView delay={140}>
+        <View>
           <Pressable
             onPress={openSearch}
             accessibilityRole="button"
@@ -336,10 +335,10 @@ export default function HomeScreen({ navigation }) {
               color={colors.onPrimary}
             />
           </Pressable>
-        </FadeInView>
+        </View>
 
         {/* Aperçu des favoris */}
-        <FadeInView delay={210}>
+        <View>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
               Mes favoris
@@ -396,7 +395,7 @@ export default function HomeScreen({ navigation }) {
               ))}
             </View>
           )}
-        </FadeInView>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

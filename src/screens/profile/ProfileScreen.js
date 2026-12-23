@@ -21,7 +21,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '../../context/AuthContext';
 import { useFavorites } from '../../context/FavoritesContext';
-import FadeInView from '../../components/common/FadeInView';
 
 import {
   getItem,
@@ -594,7 +593,7 @@ export default function ProfileScreen({ navigation }) {
       <View style={styles.inner}>
 
         {/* 1. CARTE CASAGO */}
-        <FadeInView delay={40} offset={24}>
+        <View>
         <View style={styles.profileCard}>
           <Text
             accessibilityElementsHidden
@@ -644,10 +643,10 @@ export default function ProfileScreen({ navigation }) {
 
           </View>
         </View>
-        </FadeInView>
+        </View>
 
         {/* 2. CHIFFRES CLES */}
-        <FadeInView delay={120}>
+        <View>
           <View style={styles.statsRow}>
             <StatItem
               icon="star-outline"
@@ -667,7 +666,7 @@ export default function ProfileScreen({ navigation }) {
               label="Recherches"
             />
           </View>
-        </FadeInView>
+        </View>
 
         {/* MESSAGE DE CONFIRMATION */}
         {feedback ? (
@@ -708,7 +707,7 @@ export default function ProfileScreen({ navigation }) {
         ) : null}
 
         {/* 3. PREFERENCES DE MOBILITE */}
-        <FadeInView delay={200}>
+        <View>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text
@@ -738,10 +737,10 @@ export default function ProfileScreen({ navigation }) {
             ))}
           </View>
         </View>
-        </FadeInView>
+        </View>
 
         {/* 3.2. CRITERE DE TRAJET PREFERE */}
-        <FadeInView delay={220}>
+        <View>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text
@@ -773,10 +772,10 @@ export default function ProfileScreen({ navigation }) {
             ))}
           </View>
         </View>
-        </FadeInView>
+        </View>
 
         {/* 3.5. INFOS PRATIQUES */}
-        <FadeInView delay={240}>
+        <View>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text
@@ -806,10 +805,10 @@ export default function ProfileScreen({ navigation }) {
             />
           </View>
         </View>
-        </FadeInView>
+        </View>
 
         {/* 4. STOCKAGE HORS-LIGNE */}
-        <FadeInView delay={280}>
+        <View>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text
@@ -878,7 +877,7 @@ export default function ProfileScreen({ navigation }) {
             />
           </View>
         </View>
-        </FadeInView>
+        </View>
 
         {/* 5. DECONNEXION */}
         <Pressable

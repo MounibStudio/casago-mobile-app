@@ -1,8 +1,9 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import RouteMapCard from '../../components/transport/RouteMapCard';
 import RouteStepItem from '../../components/transport/RouteStepItem';
+import TripOptionCard from '../../components/transport/TripOptionCard';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useWeather } from '../../context/WeatherContext';
 import {
@@ -13,6 +14,7 @@ import {
 import { findNearestStop } from '../../data/stopCoordinates';
 import { formatDistance } from '../../utils/formatters';
 import { getRecommendation } from '../../utils/recommendationEngine';
+import { getRushHour, rankTripOptions } from '../../utils/rushHourEngine';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const MODE_LABELS = { walking: 'Marche', ...LINE_TYPE_LABELS };
@@ -108,6 +110,7 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
   const route = params.favoriteRoute ?? params.route;
   const { weather, isOffline, isOfflineFallback } = useWeather();
   const { isRouteFavorite, toggleRouteFavorite } = useFavorites();
+  const [selectedMode, setSelectedMode] = useState(null);
 
   // Affiche le titre fourni (trajet ou ligne favorite) dans l'en-tête.
   useLayoutEffect(() => {
@@ -140,7 +143,11 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
         isOffline: isOffline || isOfflineFallback,
       })
     : null;
-  const steps = route.steps ?? [];
+   // Options classées (vide pour un favori), puis le trajet choisi : carte touchée, sinon la première.
+  const rushHour = getRushHour();
+  const options = rankTripOptions(params.options, { weather, rushHour });
+  const trip = options.find((option) => option.mode === selectedMode) ?? options[0] ?? route;
+  const steps = trip.steps ?? [];
   const estimates = route.estimates ?? [];
   const isFavorite = isRouteFavorite(route);
   // Arrêt le plus proche par GPS (#43) ; repli sur le nom si le lieu ou les arrêts n'ont pas de coordonnées.
@@ -190,16 +197,31 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
         </View>
       ) : null}
       {/* Tracé géographique du trajet */}
-<RouteMapCard
-  geometry={route.geometry ?? route.geojson}
-  from={route.from}
-  to={route.to}
-  stations={route.stations}
-  mode="walking"
-  isOffline={isOffline}
-/>
+      <RouteMapCard
+        geometry={trip.geometry}
+        from={route.from}
+        to={route.to}
+        stations={trip.stations}
+        mode={trip.mode}
+        isOffline={isOffline}
+      />
 
-      {estimates.length > 0 ? (
+      {options.length > 0 ? (
+        <Section title="Comparer les trajets">
+          <View style={styles.options}>
+            {options.map((option) => (
+              <TripOptionCard
+                key={option.mode}
+                option={option}
+                isRushHour={rushHour.isRushHour}
+                selected={option.mode === trip.mode}
+                onPress={() => setSelectedMode(option.mode)}
+              />
+            ))}
+          </View>
+        </Section>
+        
+      ) : estimates.length > 0 ? (
         <Section title="Durée estimée par mode">
           {estimates.map((estimate) => (
             <View key={estimate.mode} style={styles.row}>
@@ -234,9 +256,14 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
       </Section>
 
       {steps.length > 0 ? (
-        <Section title="Étapes à pied">
+                <Section title="Feuille de route">
           {steps.map((step, index) => (
-            <RouteStepItem key={index} step={step} isLast={index === steps.length - 1} />
+            <RouteStepItem
+              key={index}
+              step={step}
+              mode={step.mode ?? trip.mode}
+              isLast={index === steps.length - 1}
+            />
           ))}
         </Section>
       ) : null}
@@ -269,6 +296,9 @@ const styles = StyleSheet.create({
   title: {
     ...typography.h2,
     color: colors.text,
+  },
+  options: {
+    gap: spacing.sm,
   },
   titleRow: {
     flexDirection: 'row',

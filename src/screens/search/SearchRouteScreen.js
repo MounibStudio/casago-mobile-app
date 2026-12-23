@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { CustomButton, CustomInput, ErrorBanner } from '../../components/common';
 import { casablancaLines, LINE_TYPE_LABELS } from '../../data/casablancaLines';
 import { searchAddress } from '../../services/geocodingService';
-import { getRoute } from '../../services/routingService';
+import { getRoute, getTripOptions } from '../../services/routingService';
 import { getItem, removeItem, setItem } from '../../services/storageService';
 import { MAX_RECENT_SEARCHES, STORAGE_KEYS } from '../../utils/constants';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -171,6 +171,7 @@ export default function SearchRouteScreen({ navigation }) {
       const origin = await resolvePlace(start);
       const destination = await resolvePlace(end);
       const route = await getRoute(origin, destination);
+      const options = await getTripOptions(origin, destination);
 
       const key = (item) => `${normalize(item.from.label)}>${normalize(item.to.label)}`;
       const entry = { from: origin, to: destination };
@@ -186,6 +187,7 @@ export default function SearchRouteScreen({ navigation }) {
       navigation.navigate('RouteDetails', {
         title: `${origin.label} → ${destination.label}`,
         route: { ...route, from: origin, to: destination },
+        options,
       });
     } catch (searchError) {
       setError(searchError.message);

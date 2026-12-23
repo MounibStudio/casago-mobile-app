@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   },
   brand: { ...typography.caption, color: colors.accent, fontWeight: '700', marginBottom: spacing.xs },
   title: { ...typography.h1, color: colors.onDark, marginBottom: spacing.xs },
-  subtitle: { ...typography.body, color: colors.onDarkMuted },
+  subtitle: { ...typography.body, color: colors.onDeepMuted },
   card: {
     flex: 1,
     backgroundColor: colors.surface,

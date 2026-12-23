@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   avatarText: { ...typography.h3, color: colors.onPrimary },
   identity: { flex: 1 },
   profileName: { ...typography.h3, color: colors.onDark },
-  profileEmail: { ...typography.caption, color: colors.onDarkMuted, marginTop: 2 },
+  profileEmail: { ...typography.caption, color: colors.onDeepMuted, marginTop: 2 },
   statsRow: { flexDirection: 'row', gap: spacing.sm },
   statBox: {
     flex: 1,

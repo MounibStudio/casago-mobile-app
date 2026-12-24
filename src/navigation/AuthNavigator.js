@@ -5,6 +5,7 @@ import RegisterScreen from '../screens/auth/RegisterScreen';
 
 const Stack = createNativeStackNavigator();
 
+/** Écrans visibles sans être connecté : Connexion et Inscription (TP3 : Stack). */
 export default function AuthNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>

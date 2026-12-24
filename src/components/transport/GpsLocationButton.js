@@ -1,46 +1,28 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getCurrentCasablancaPosition } from '../../services/locationService';
 import { colors, radius, spacing, typography } from '../../theme';
 
 /**
- * Bouton « Ma position » réutilisable pour remplir un champ Départ par GPS.
- * Composant simple basé sur useState + TouchableOpacity + ActivityIndicator.
+ * Bouton « Ma position » : remplit le départ avec le GPS.
+ * Le lieu trouvé est envoyé à l'écran par la fonction `onSelectLocation` (TP2 : props).
  */
-export default function GpsLocationButton({
-  onSelectLocation,
-  onError,
-  disabled = false,
-}) {
+export default function GpsLocationButton({ onSelectLocation, disabled }) {
   const [loading, setLoading] = useState(false);
-  const [localError, setLocalError] = useState(null);
+  const [error, setError] = useState(null);
+  const isDisabled = loading || disabled;
 
   const handlePress = async () => {
-    if (loading || disabled) return;
-
     setLoading(true);
-    setLocalError(null);
+    setError(null);
 
     try {
       const result = await getCurrentCasablancaPosition();
-
-      if (result.ok && result.place) {
-        onSelectLocation?.(result.place, result.nearestStop);
-        return;
-      }
-
-      const message = result.error || 'Position GPS indisponible.';
-      if (onError) {
-        onError(message);
+      if (result.place) {
+        onSelectLocation(result.place);
       } else {
-        setLocalError(message);
+        setError(result.error || 'Position GPS indisponible.');
       }
     } finally {
       setLoading(false);
@@ -52,9 +34,9 @@ export default function GpsLocationButton({
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Utiliser ma position GPS"
-        disabled={loading || disabled}
+        disabled={isDisabled}
         onPress={handlePress}
-        style={[styles.button, (loading || disabled) && styles.buttonDisabled]}
+        style={[styles.button, isDisabled && styles.buttonDisabled]}
       >
         {loading ? (
           <ActivityIndicator size="small" color={colors.primary} />
@@ -62,12 +44,10 @@ export default function GpsLocationButton({
           <Ionicons name="locate-outline" size={18} color={colors.primary} />
         )}
 
-        <Text style={styles.label}>
-          {loading ? 'Localisation en cours...' : 'Ma position GPS'}
-        </Text>
+        <Text style={styles.label}>{loading ? 'Localisation en cours...' : 'Ma position GPS'}</Text>
       </TouchableOpacity>
 
-      {localError ? <Text style={styles.errorText}>{localError}</Text> : null}
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
 }

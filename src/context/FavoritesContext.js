@@ -1,21 +1,6 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-
-import {
-  getItem,
-  removeItem,
-  setItem,
-} from '../services/storageService';
-
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { getItem, removeItem, setItem } from '../services/storageService';
 import { STORAGE_KEYS } from '../utils/constants';
-
 import {
   EMPTY_FAVORITES,
   createLineFavorite,
@@ -32,231 +17,115 @@ import {
 
 const FavoritesContext = createContext(null);
 
-function stopKeyOf(lineId, stopName) {
-  return stopName ? stopFavoriteId(lineId, stopName) : lineFavoriteId(lineId);
+/**
+ * Récupère les favoris d'une ancienne version de l'application, puis efface les anciennes clés.
+ * Renvoie `null` s'il n'y a rien à récupérer.
+ */
+async function importOldFavorites() {
+  const oldLines = await getItem(STORAGE_KEYS.FAVORITE_LINES, []);
+  const oldRoutes = await getItem(STORAGE_KEYS.FAVORITE_ROUTES, []);
+  const favorites = migrateLegacyFavorites(oldLines, oldRoutes);
+
+  if (favorites.routes.length === 0 && favorites.stops.length === 0) return null;
+
+  // On efface les anciennes clés seulement si l'enregistrement a réussi
+  const saved = await setItem(STORAGE_KEYS.FAVORITES, toFavoritesPayload(favorites));
+  if (saved) {
+    await removeItem(STORAGE_KEYS.FAVORITE_LINES);
+    await removeItem(STORAGE_KEYS.FAVORITE_ROUTES);
+  }
+  return favorites;
 }
 
 /**
- * Etat global des favoris (trajets + lignes/arrets), persiste hors-ligne
- * dans `STORAGE_KEYS.FAVORITES` (`@casago_favorites`).
- *
- * Toutes les mutations ecrivent immediatement sur le disque : l'ecran
- * Favoris reste utilisable sans reseau, et #26 peut relire un trajet complet.
+ * Partage les favoris avec toute l'application (TP4 : contexte).
+ * Ils sont enregistrés sur le téléphone, donc disponibles sans Internet (TP6 : AsyncStorage).
  */
 export function FavoritesProvider({ children }) {
-  const [favorites, setFavorites] = useState(EMPTY_FAVORITES);
+  const [favorites, setFavorites] = useState(EMPTY_FAVORITES); // { routes: [], stops: [] }
   const [isLoading, setIsLoading] = useState(true);
 
-  // Reference synchrone : evite les effets de bord dans les updaters React.
-  const favoritesRef = useRef(EMPTY_FAVORITES);
+  // useRef (hors TP) garde la liste la plus récente, lisible tout de suite :
+  // si l'on touche deux étoiles très vite, le second appui n'efface pas le premier.
+  const latest = useRef(EMPTY_FAVORITES);
 
-  const commit = useCallback((next) => {
-    favoritesRef.current = next;
-    setFavorites(next);
-    setItem(STORAGE_KEYS.FAVORITES, toFavoritesPayload(next));
-  }, []);
+  const show = (newFavorites) => {
+    latest.current = newFavorites;
+    setFavorites(newFavorites);
+  };
 
-  // Chargement initial + migration des anciennes cles de #12.
+  // Chargement au démarrage, une seule fois
   useEffect(() => {
-    let isMounted = true;
-
     const loadFavorites = async () => {
       try {
-        const stored = await getItem(STORAGE_KEYS.FAVORITES, null);
-
-        if (stored) {
-          const normalized = normalizeFavorites(stored);
-
-          if (isMounted) {
-            favoritesRef.current = normalized;
-            setFavorites(normalized);
-          }
-          return;
-        }
-
-        const [legacyLines, legacyRoutes] = await Promise.all([
-          getItem(STORAGE_KEYS.FAVORITE_LINES, []),
-          getItem(STORAGE_KEYS.FAVORITE_ROUTES, []),
-        ]);
-
-        const migrated = migrateLegacyFavorites(legacyLines, legacyRoutes);
-        const hasMigrated = migrated.routes.length > 0 || migrated.stops.length > 0;
-
-        if (hasMigrated) {
-          const saved = await setItem(
-            STORAGE_KEYS.FAVORITES,
-            toFavoritesPayload(migrated)
-          );
-
-          if (saved) {
-            await Promise.all([
-              removeItem(STORAGE_KEYS.FAVORITE_LINES),
-              removeItem(STORAGE_KEYS.FAVORITE_ROUTES),
-            ]);
-          }
-
-          if (isMounted) {
-            favoritesRef.current = migrated;
-            setFavorites(migrated);
-          }
-        }
+        const saved = await getItem(STORAGE_KEYS.FAVORITES);
+        const loaded = saved ? normalizeFavorites(saved) : await importOldFavorites();
+        if (loaded) show(loaded);
       } catch (error) {
-        if (__DEV__) {
-          console.warn('[FavoritesContext] chargement impossible', error);
-        }
+        if (__DEV__) console.warn('Chargement des favoris impossible', error);
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        setIsLoading(false);
       }
     };
-
     loadFavorites();
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
-  /** Ajoute/retire un trajet. Retourne `true` s'il est desormais favori. */
-  const toggleRouteFavorite = useCallback(
-    (route) => {
-      const favorite = createRouteFavorite(route);
-      const current = favoritesRef.current;
-      const exists = current.routes.some((item) => item.id === favorite.id);
+  // Comme « sauver » dans le TP6 : l'état pour l'écran, AsyncStorage pour plus tard
+  const save = (newFavorites) => {
+    show(newFavorites);
+    setItem(STORAGE_KEYS.FAVORITES, toFavoritesPayload(newFavorites));
+  };
 
-      const next = {
-        ...current,
-        routes: toggleFavoriteInList(current.routes, favorite),
-      };
+  /** Ajoute le trajet aux favoris, ou le retire s'il y est déjà. */
+  const toggleRouteFavorite = (route) => {
+    const favorite = createRouteFavorite(route);
+    const { routes, stops } = latest.current;
+    save({ routes: toggleFavoriteInList(routes, favorite), stops });
+  };
 
-      commit(next);
-      return !exists;
-    },
-    [commit]
-  );
+  /** Ajoute ou retire une ligne entière (sans stopName) ou un arrêt précis. */
+  const toggleStopFavorite = ({ lineId, stopName }) => {
+    const favorite = stopName ? createStopFavorite(lineId, stopName) : createLineFavorite(lineId);
+    const { routes, stops } = latest.current;
+    save({ routes, stops: toggleFavoriteInList(stops, favorite) });
+  };
 
-  /**
-   * Ajoute/retire une ligne (`stopName` absent) ou un arret précis.
-   * Accepte aussi directement un identifiant de ligne.
-   *
-   * @param {{ lineId: string, stopName?: string } | string} target
-   */
-  const toggleStopFavorite = useCallback(
-    (target) => {
-      const isLineShorthand = typeof target === 'string';
-      const lineId = isLineShorthand ? target : target?.lineId;
-      const stopName = isLineShorthand ? null : target?.stopName;
+  const removeFavorite = (id) => {
+    if (id) save(removeFavoriteById(latest.current, id));
+  };
 
-      const favorite = stopName
-        ? createStopFavorite(lineId, stopName)
-        : createLineFavorite(lineId);
+  const isRouteFavorite = (route) => {
+    try {
+      const { id } = createRouteFavorite(route);
+      return favorites.routes.some((item) => item.id === id);
+    } catch {
+      return false; // trajet incomplet : il ne peut pas être en favori
+    }
+  };
 
-      const current = favoritesRef.current;
-      const exists = current.stops.some((item) => item.id === favorite.id);
+  const isStopFavorite = ({ lineId, stopName }) => {
+    if (!lineId) return false;
+    const id = stopName ? stopFavoriteId(lineId, stopName) : lineFavoriteId(lineId);
+    return favorites.stops.some((item) => item.id === id);
+  };
 
-      const next = {
-        ...current,
-        stops: toggleFavoriteInList(current.stops, favorite),
-      };
+  const value = {
+    routes: favorites.routes,
+    stops: favorites.stops,
+    isLoading,
+    toggleRouteFavorite,
+    toggleStopFavorite,
+    isRouteFavorite,
+    isStopFavorite,
+    removeFavorite,
+  };
 
-      commit(next);
-      return !exists;
-    },
-    [commit]
-  );
-
-  /** Un trajet est-il deja en favori ? Accepte un objet route ou un id. */
-  const isRouteFavorite = useCallback(
-    (routeOrId) => {
-      let id = routeOrId;
-
-      if (typeof routeOrId !== 'string') {
-        try {
-          id = createRouteFavorite(routeOrId).id;
-        } catch (error) {
-          return false;
-        }
-      }
-
-      return favorites.routes.some((route) => route.id === id);
-    },
-    [favorites.routes]
-  );
-
-  /**
-   * Une ligne/un arret est-il en favori ?
-   * Accepte `{ lineId, stopName? }` ou directement un identifiant de ligne.
-   */
-  const isStopFavorite = useCallback(
-    (target) => {
-      const isLineShorthand = typeof target === 'string';
-      const lineId = isLineShorthand ? target : target?.lineId;
-      const stopName = isLineShorthand ? null : target?.stopName;
-
-      if (!lineId) {
-        return false;
-      }
-
-      const id = stopKeyOf(lineId, stopName);
-      return favorites.stops.some((stop) => stop.id === id);
-    },
-    [favorites.stops]
-  );
-
-  /** Retire un favori (trajet ou ligne/arret) par son identifiant. */
-  const removeFavorite = useCallback(
-    (id) => {
-      if (!id) {
-        return;
-      }
-
-      commit(removeFavoriteById(favoritesRef.current, id));
-    },
-    [commit]
-  );
-
-  const value = useMemo(
-    () => ({
-      routes: favorites.routes,
-      stops: favorites.stops,
-      isLoading,
-      toggleRouteFavorite,
-      toggleStopFavorite,
-      isRouteFavorite,
-      isStopFavorite,
-      removeFavorite,
-    }),
-    [
-      favorites.routes,
-      favorites.stops,
-      isLoading,
-      toggleRouteFavorite,
-      toggleStopFavorite,
-      isRouteFavorite,
-      isStopFavorite,
-      removeFavorite,
-    ]
-  );
-
-  return (
-    <FavoritesContext.Provider value={value}>
-      {children}
-    </FavoritesContext.Provider>
-  );
+  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }
 
-/**
- * Hook d'acces aux favoris. Doit etre utilise sous `<FavoritesProvider>`.
- */
+/** Hook utilisé par les écrans : const { routes, stops } = useFavorites(); */
 export function useFavorites() {
   const context = useContext(FavoritesContext);
-
-  if (!context) {
-    throw new Error('useFavorites doit etre utilise dans FavoritesProvider.');
-  }
-
+  if (!context) throw new Error('useFavorites doit etre utilise dans FavoritesProvider.');
   return context;
 }
-
-export default FavoritesContext;

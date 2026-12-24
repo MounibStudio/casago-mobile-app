@@ -2,7 +2,7 @@
  * Base locale des agences, tarifs et cartes d'abonnement de Casablanca (#49).
  *
  * Module pur (aucun import React Native / AsyncStorage) : utilisable hors-ligne
- * par les écrans et testable avec `node docs/tests/agencies-pricing-test.mjs`.
+ * par les écrans et testable avec `npm test`.
  *
  * Sources officielles (consultées le 22/12/2026) :
  * - Casatramway / Casabusway : https://www.casatramway.ma
@@ -14,19 +14,7 @@
  * Les repères Petit Taxi sont indicatifs et signalés comme tels.
  */
 
-export const NETWORK_KEYS = ['tramway', 'busway', 'bus'];
-
-export const NETWORK_LABELS = {
-  tramway: 'Casatramway',
-  busway: 'Casabusway',
-  bus: 'Casabus',
-};
-
-export const NETWORK_SHORT_LABELS = {
-  tramway: 'Tramway',
-  busway: 'Busway',
-  bus: 'Bus',
-};
+import { normalizeText } from '../utils/formatters.js';
 
 export const SERVICE_LABELS = {
   abonnement: 'Création carte & abonnement',
@@ -329,8 +317,8 @@ export const PRICING = [
 ];
 
 /**
- * Cartes et abonnements. `networks` utilise les clés de `NETWORK_KEYS`
- * (`tramway`, `busway`, `bus`). `profile` vaut `all`, `student` ou `company`.
+ * Cartes et abonnements. `networks` contient `tramway`, `busway` ou `bus`.
+ * `profile` vaut `all`, `student` ou `company`.
  */
 export const SUBSCRIPTIONS = [
   {
@@ -534,90 +522,33 @@ export const PRICING_AND_SUBSCRIPTIONS_NOTES = [
   'Les repères Petit Taxi sont indicatifs et à confirmer auprès du chauffeur (compteur obligatoire).',
 ];
 
-function normalizeText(value) {
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+// Les fonctions ci-dessous utilisent filter() (TP1) et includes() (cours useContext).
+// Un filtre absent (undefined) laisse passer tous les éléments.
+
+/** Vrai si l'un des textes contient la recherche, sans tenir compte des accents ni des majuscules. */
+function matchesSearch(words, query) {
+  return normalizeText(words.join(' ')).includes(normalizeText(query));
 }
 
-/**
- * Filtre les agences par réseau et/ou recherche libre (nom, quartier, adresse, ligne).
- *
- * @param {{ network?: string, query?: string }} [filters]
- * @returns {object[]}
- */
+/** Agences d'un réseau, dont le nom, le quartier, l'adresse ou une ligne contient le texte cherché. */
 export function filterAgencies({ network, query } = {}) {
-  const search = normalizeText(query);
-
   return AGENCIES.filter((agency) => {
-    if (network && !agency.networks.includes(network)) {
-      return false;
-    }
-
-    if (!search) {
-      return true;
-    }
-
-    const haystack = normalizeText(
-      [agency.name, agency.district, agency.address, ...(agency.lines || [])].join(' ')
-    );
-    return haystack.includes(search);
+    if (network && !agency.networks.includes(network)) return false;
+    return matchesSearch([agency.name, agency.district, agency.address, ...(agency.lines || [])], query);
   });
 }
 
-/**
- * Retourne la grille tarifaire pour un mode (`tramway`, `busway`, `bus`, `taxi`)
- * ou toute la grille si `mode` est omis.
- *
- * @param {string} [mode]
- * @returns {object[]}
- */
+/** Tarifs d'un mode : `tramway`, `busway`, `bus` ou `taxi`. Sans mode, toute la grille. */
 export function getPricingByMode(mode) {
-  if (!mode) {
-    return PRICING;
-  }
-
-  const normalized = normalizeText(mode);
-  return PRICING.filter((item) => item.modes.some((value) => normalizeText(value) === normalized));
+  if (!mode) return PRICING;
+  return PRICING.filter((item) => item.modes.includes(normalizeText(mode)));
 }
 
-/**
- * Retourne les cartes / abonnements correspondant aux filtres.
- *
- * @param {{ network?: string, profile?: string, query?: string }} [filters]
- * @returns {object[]}
- */
+/** Abonnements d'un réseau et d'un profil, contenant le texte cherché. */
 export function getSubscriptions({ network, profile, query } = {}) {
-  const search = normalizeText(query);
-
-  return SUBSCRIPTIONS.filter((subscription) => {
-    if (network && !subscription.networks.includes(network)) {
-      return false;
-    }
-
-    if (profile && subscription.profile !== profile) {
-      return false;
-    }
-
-    if (!search) {
-      return true;
-    }
-
-    const haystack = normalizeText(
-      [
-        subscription.name,
-        subscription.eligibility,
-        subscription.priceLabel,
-        ...(subscription.documents || []),
-      ].join(' ')
-    );
-    return haystack.includes(search);
+  return SUBSCRIPTIONS.filter((item) => {
+    if (network && !item.networks.includes(network)) return false;
+    if (profile && item.profile !== profile) return false;
+    return matchesSearch([item.name, item.eligibility, item.priceLabel, ...(item.documents || [])], query);
   });
-}
-
-/** Raccourci pour récupérer une agence par son identifiant. */
-export function getAgencyById(id) {
-  return AGENCIES.find((agency) => agency.id === id) || null;
 }

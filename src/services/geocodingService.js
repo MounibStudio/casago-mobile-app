@@ -1,53 +1,40 @@
 import { Platform } from 'react-native';
 import apiClient from './apiClient';
-import { getItem, setItem } from './storageService';
+import { getItem, isFresh, saveInCache } from './storageService';
 import { CACHE_DURATIONS, STORAGE_KEYS } from '../utils/constants';
 
 const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
-// Zone de Casablanca validée dans #4 (lon_min, lat_max, lon_max, lat_min).
-const CASABLANCA_VIEWBOX = '-7.70,33.63,-7.48,33.50';
-const USER_AGENT = 'CasaGo-MobileApp/1.0';
+const CASABLANCA_VIEWBOX = '-7.70,33.63,-7.48,33.50'; // zone de recherche autour de Casablanca
 const MIN_QUERY_LENGTH = 3;
-// Politique du serveur public Nominatim : 1 requête par seconde au maximum.
-const MIN_INTERVAL_MS = 1000;
+const MIN_INTERVAL_MS = 1000; // Nominatim accepte une requête par seconde au maximum
 
-let nextSlotAt = 0;
+let nextRequestAt = 0;
 
-/** Attend son tour : deux requêtes partent toujours à 1 s d'écart au minimum. */
-async function waitForSlot() {
+/** Attend si besoin, pour laisser une seconde entre deux requêtes. */
+async function waitForTurn() {
   const now = Date.now();
-  const startAt = Math.max(now, nextSlotAt);
-  nextSlotAt = startAt + MIN_INTERVAL_MS;
+  const startAt = Math.max(now, nextRequestAt);
+  nextRequestAt = startAt + MIN_INTERVAL_MS;
   if (startAt > now) {
     await new Promise((resolve) => setTimeout(resolve, startAt - now));
   }
 }
 
-function isFresh(entry) {
-  return Boolean(entry) && Date.now() - entry.savedAt < CACHE_DURATIONS.GEOCODING;
-}
-
 /**
- * Cherche une adresse à Casablanca via Nominatim.
- *
- * @param {string} query Texte saisi (3 caractères minimum)
- * @returns {Promise<Array<{ id: number, label: string, latitude: number, longitude: number }>>}
- *   Liste vide si le texte est trop court ou si rien n'est trouvé.
- *   Les erreurs réseau remontent avec le message en français d'apiClient.
+ * Géocodage : transforme une adresse écrite en coordonnées GPS grâce à l'API Nominatim.
+ * Une adresse déjà cherchée est relue dans le cache pendant 7 jours.
  */
 export async function searchAddress(query) {
   const text = (query ?? '').trim();
-  if (text.length < MIN_QUERY_LENGTH) {
-    return [];
-  }
+  if (text.length < MIN_QUERY_LENGTH) return [];
 
   const cacheKey = text.toLowerCase();
   const cache = (await getItem(STORAGE_KEYS.GEOCODING_CACHE, {})) || {};
-  if (isFresh(cache[cacheKey])) {
+  if (isFresh(cache[cacheKey], CACHE_DURATIONS.GEOCODING)) {
     return cache[cacheKey].results;
   }
 
-  await waitForSlot();
+  await waitForTurn();
   const response = await apiClient.get(NOMINATIM_SEARCH_URL, {
     params: {
       q: text,
@@ -58,8 +45,8 @@ export async function searchAddress(query) {
       bounded: 1,
       'accept-language': 'fr',
     },
-    // Le navigateur interdit de changer le User-Agent : sur le web, il envoie le sien.
-    headers: Platform.OS === 'web' ? {} : { 'User-Agent': USER_AGENT },
+    // Nominatim demande le nom de l'application ; le navigateur, lui, interdit de le changer
+    headers: Platform.OS === 'web' ? {} : { 'User-Agent': 'CasaGo-MobileApp/1.0' },
   });
 
   const places = Array.isArray(response.data) ? response.data : [];
@@ -70,14 +57,6 @@ export async function searchAddress(query) {
     longitude: Number(place.lon),
   }));
 
-  // On relit le cache avant d'écrire (une recherche lancée en parallèle a pu l'enrichir)
-  // et on ne garde que les entrées encore valides, pour qu'il ne grossisse pas sans fin.
-  const latest = (await getItem(STORAGE_KEYS.GEOCODING_CACHE, {})) || {};
-  const freshCache = Object.fromEntries(
-    Object.entries(latest).filter(([, entry]) => isFresh(entry))
-  );
-  freshCache[cacheKey] = { savedAt: Date.now(), results };
-  await setItem(STORAGE_KEYS.GEOCODING_CACHE, freshCache);
-
+  await saveInCache(STORAGE_KEYS.GEOCODING_CACHE, cacheKey, { results }, CACHE_DURATIONS.GEOCODING);
   return results;
 }

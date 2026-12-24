@@ -14,14 +14,9 @@ export default function CustomInput({
   secureTextEntry = false,
   icon,
   containerStyle,
-  style,
   editable = true,
-  placeholder,
-  placeholderTextColor = colors.textMuted,
   onFocus,
-  onBlur,
-  ref,
-  ...rest
+  ...rest // les autres props (placeholder, keyboardType...) vont directement au TextInput
 }) {
   // États locaux : focus visuel et affichage du mot de passe (TP4 : useState)
   const [isFocused, setIsFocused] = useState(false);
@@ -49,22 +44,17 @@ export default function CustomInput({
 
         <TextInput
           {...rest}
-          ref={ref}
-          style={[styles.input, style]}
+          style={styles.input}
           value={value}
           onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={placeholderTextColor}
+          placeholderTextColor={colors.textMuted}
           editable={editable}
           secureTextEntry={secureTextEntry && isPasswordHidden}
-          onFocus={(event) => {
+          onFocus={() => {
             setIsFocused(true);
-            onFocus?.(event);
+            onFocus?.();
           }}
-          onBlur={(event) => {
-            setIsFocused(false);
-            onBlur?.(event);
-          }}
+          onBlur={() => setIsFocused(false)}
         />
 
         {secureTextEntry ? (

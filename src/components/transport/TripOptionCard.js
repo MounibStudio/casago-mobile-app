@@ -12,12 +12,14 @@ const MODES = {
   bus: { label: 'Bus', icon: 'bus', color: colors.transport.bus },
 };
 
-/** Carte d'une option de trajet : mode, durée, prix et badges (#51). */
-export default function TripOptionCard({ option, isRushHour = false, selected = false, onPress }) {
+/**
+ * Carte d'un trajet du comparateur : mode, durée, prix et badges (TP2 : props).
+ * La durée affichée tient compte du trafic (voir rushHourEngine).
+ */
+export default function TripOptionCard({ option, isRushHour, selected, onPress }) {
   const mode = MODES[option.mode];
   const title = option.lineId ? `${mode.label} ${option.lineId}` : mode.label;
-  const duration = formatDuration(option.adjustedDurationSeconds ?? option.durationSeconds);
-  const badges = option.badges ?? [];
+  const duration = formatDuration(option.adjustedDurationSeconds);
   const showRushHour = isRushHour && option.mode !== 'walking';
 
   return (
@@ -42,7 +44,7 @@ export default function TripOptionCard({ option, isRushHour = false, selected = 
 
       {showRushHour ? <Text style={styles.rushHour}>Heure de pointe</Text> : null}
 
-      {badges.map((badge) => (
+      {option.badges.map((badge) => (
         <View key={badge.type} style={styles.badge}>
           <Text style={styles.badgeLabel}>{badge.label}</Text>
           <Text style={styles.badgeText}>{badge.explanation}</Text>

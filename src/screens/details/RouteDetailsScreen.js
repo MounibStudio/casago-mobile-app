@@ -12,7 +12,7 @@ import { findNearestStop } from '../../data/stopCoordinates';
 import { getItem } from '../../services/storageService';
 import { STORAGE_KEYS } from '../../utils/constants';
 import { normalizePreferences } from '../../utils/locationHelpers';
-import { formatDistance } from '../../utils/formatters';
+import { formatDistance, normalizeText } from '../../utils/formatters';
 import { getRecommendation } from '../../utils/recommendationEngine';
 import { getRushHour, rankTripOptions } from '../../utils/rushHourEngine';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -23,12 +23,10 @@ const CRITERIA = [
   { id: 'Plus rapide', label: 'Plus rapide' },
 ];
 
-const normalize = (text) =>
-  String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-
+/** Garde seulement les trajets qui respectent les filtres choisis. */
 function filterOptions(options, { maxBudget, hideLongWalk, hideTaxi }) {
   return options.filter((option) => {
-    const price = option.costDh.max ?? option.costDh;
+    const price = option.costDh.max ?? option.costDh; // le taxi a un prix min et max
     if (maxBudget !== '' && price > Number(maxBudget)) return false;
     if (hideLongWalk && option.mode === 'walking' && option.distanceMeters > 2000) return false;
     if (hideTaxi && option.mode === 'taxi') return false;
@@ -36,6 +34,20 @@ function filterOptions(options, { maxBudget, hideLongWalk, hideTaxi }) {
   });
 }
 
+/** Décrit l'arrêt le plus proche d'un lieu, ou à défaut les lignes qui portent ce nom. */
+function getStopText(place) {
+  const nearest = findNearestStop(place.latitude, place.longitude);
+  if (nearest) {
+    return `${place.label} : ${nearest.stopName} (${nearest.lineId}) à ${formatDistance(nearest.distanceMeters)}`;
+  }
+
+  const name = normalizeText(place.label);
+  const lines = casablancaLines.filter((line) => line.stops.some((stop) => normalizeText(stop) === name));
+  if (lines.length > 0) return `${place.label} : ${lines.map((line) => line.code).join(', ')}`;
+  return `${place.label} : aucun arrêt proche`;
+}
+
+// Bouton de filtre ou de tri (TP2 : props)
 function Chip({ label, active, onPress }) {
   return (
     <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
@@ -66,7 +78,7 @@ function OfflineLineDetails({ line, stopName }) {
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Arrêts principaux</Text>
         {line.stops.map((stop, index) => {
-          const isSelected = Boolean(stopName) && normalize(stop) === normalize(stopName);
+          const isSelected = Boolean(stopName) && normalizeText(stop) === normalizeText(stopName);
           return (
             <Text key={`${stop}-${index}`} style={[styles.stopLine, isSelected && styles.stopSelected]}>
               {index + 1}. {stop}
@@ -82,12 +94,13 @@ function OfflineLineDetails({ line, stopName }) {
  * Écran Détails du trajet : carte, comparateur multi-modes, filtres et étapes (TP3 + TP4).
  */
 export default function RouteDetailsScreen({ route: navRoute, navigation }) {
-  const params = navRoute?.params ?? {};
+  // Trois façons d'arriver ici : une recherche, un trajet favori ou une ligne (TP3 : route.params)
+  const params = navRoute.params ?? {};
   const route = params.favoriteRoute ?? params.route;
   const { weather, isOffline, isOfflineFallback } = useWeather();
   const { isRouteFavorite, toggleRouteFavorite } = useFavorites();
 
-  const [selectedMode, setSelectedMode] = useState(null);
+  const [selectedMode, setSelectedMode] = useState(null); // trajet touché par l'utilisateur
   const [criterion, setCriterion] = useState('Pertinent');
   const [maxBudget, setMaxBudget] = useState('');
   const [hideLongWalk, setHideLongWalk] = useState(false);
@@ -95,16 +108,19 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
 
   // Charge le critère de tri préféré depuis AsyncStorage (TP4 + TP6)
   useEffect(() => {
-    getItem(STORAGE_KEYS.PREFERENCES).then((saved) => {
+    const loadCriterion = async () => {
+      const saved = await getItem(STORAGE_KEYS.PREFERENCES);
       setCriterion(normalizePreferences(saved).criterion);
-    });
+    };
+    loadCriterion();
   }, []);
 
   // Met à jour le titre de l'en-tête si fourni en paramètre (TP3)
   useEffect(() => {
-    if (params.title) navigation?.setOptions({ title: params.title });
+    if (params.title) navigation.setOptions({ title: params.title });
   }, [navigation, params.title]);
 
+  // Pas de trajet : on affiche la fiche de la ligne, disponible hors-ligne
   if (!route?.from || !route?.to) {
     const line = getLineById(params.lineId);
     if (line) return <OfflineLineDetails line={line} stopName={params.stopName} />;
@@ -121,19 +137,15 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
     ? getRecommendation(weather, route.distanceMeters / 1000, { isOffline: isOffline || isOfflineFallback })
     : null;
 
+  // Filtrer, puis classer les trajets (ces calculs sont refaits à chaque changement de filtre)
   const rushHour = getRushHour();
   const allOptions = params.options ?? [];
   const filteredOptions = filterOptions(allOptions, { maxBudget, hideLongWalk, hideTaxi });
   const options = rankTripOptions(filteredOptions, { weather, rushHour, preferredCriterion: criterion });
+  // Trajet affiché sur la carte : celui touché, sinon le premier du classement
   const trip = options.find((option) => option.mode === selectedMode) ?? options[0] ?? route;
   const steps = trip.steps ?? [];
   const isFavorite = isRouteFavorite(route);
-
-  const stopMatches = [route.from, route.to].map((place) => ({
-    label: place.label,
-    nearest: findNearestStop(place.latitude, place.longitude),
-    lines: casablancaLines.filter((line) => line.stops.some((stop) => normalize(stop) === normalize(place.label))),
-  }));
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -222,16 +234,8 @@ export default function RouteDetailsScreen({ route: navRoute, navigation }) {
       {/* Arrêts proches */}
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Arrêts du réseau</Text>
-        {stopMatches.map(({ label, nearest, lines }) => (
-          <Text key={label} style={styles.stopLine}>
-            {label}
-            {nearest
-              ? ` : ${nearest.stopName} (${nearest.lineId}) à ${formatDistance(nearest.distanceMeters)}`
-              : lines.length > 0
-                ? ` : ${lines.map((l) => l.code).join(', ')}`
-                : ' : aucun arrêt proche'}
-          </Text>
-        ))}
+        <Text style={styles.stopLine}>{getStopText(route.from)}</Text>
+        <Text style={styles.stopLine}>{getStopText(route.to)}</Text>
       </View>
 
       {/* Feuille de route */}

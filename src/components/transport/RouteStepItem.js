@@ -5,15 +5,17 @@ import { colors, spacing, typography } from '../../theme';
 
 const NODE_SIZE = 32;
 
-/** Icône par mode de transport (les étapes OpenRouteService sont toutes à pied). */
+// Icône par mode de transport
 const MODE_ICONS = { walking: 'walk', taxi: 'car', tramway: 'train', busway: 'bus', bus: 'bus' };
 
-/** Types d'instruction ORS qui sont un virage : une flèche vers le haut, tournée de N degrés. */
+// OpenRouteService donne un numéro à chaque type d'instruction (0 = à gauche, 1 = à droite...).
+// Pour un virage, on tourne une flèche vers le haut du nombre de degrés indiqué ici.
 const TURN_ANGLES = { 0: -90, 1: 90, 2: -135, 3: 135, 4: -45, 5: 45, 6: 0, 12: -30, 13: 30 };
 
-/** Autres types ORS : rond-point (7, 8), demi-tour (9), arrivée (10). Départ (11) = icône du mode. */
+// Autres numéros : rond-point (7, 8), demi-tour (9), arrivée (10)
 const FIXED_ICONS = { 7: 'sync', 8: 'sync', 9: 'arrow-undo', 10: 'flag' };
 
+/** Choisit l'icône : flèche tournée, icône spéciale, sinon icône du mode de transport. */
 function getIcon(type, mode) {
   if (type in TURN_ANGLES) {
     return { name: 'arrow-up', angle: TURN_ANGLES[type] };
@@ -22,21 +24,17 @@ function getIcon(type, mode) {
 }
 
 /**
- * Une étape d'itinéraire dans une timeline verticale.
- *
- * @param {{ instruction: string, type?: number, distanceMeters?: number,
- *   distanceText?: string, durationText?: string }} step Étape renvoyée par `getRoute` (#11)
- * @param {boolean} [isLast] Dernière étape : pas de trait vers le bas, nœud vert
- * @param {'walking'|'tramway'|'busway'|'bus'} [mode] Mode de l'étape (icône par défaut)
+ * Une étape de la feuille de route : icône, instruction, distance et durée.
+ * La dernière étape est verte et n'a pas de trait vers le bas.
+ * memo (TP4 partie 7) évite de redessiner les étapes qui n'ont pas changé.
  */
-function RouteStepItem({ step, isLast = false, mode = 'walking' }) {
+function RouteStepItem({ step, isLast, mode = 'walking' }) {
   const icon = getIcon(step.type, mode);
   const color = isLast ? colors.success : colors.primary;
   // L'étape d'arrivée a une distance de 0 : rien à afficher.
-  const meta =
-    step.distanceMeters > 0
-      ? [step.distanceText, step.durationText].filter(Boolean).join(' · ')
-      : '';
+  // Un ancien favori peut ne pas avoir tous les textes : filter(Boolean) retire ceux qui manquent
+  const details = [step.distanceText, step.durationText].filter(Boolean).join(' · ');
+  const meta = step.distanceMeters > 0 ? details : '';
 
   return (
     <View

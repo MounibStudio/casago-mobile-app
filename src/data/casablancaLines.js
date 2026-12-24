@@ -523,22 +523,7 @@ export const casablancaLines = [
   },
 ];
 
-/**
- * Retourne une ligne par son identifiant (`T1`, `BW2`, `L07`…).
- *
- * @param {string} id
- * @returns {object|undefined}
- */
+/** Retrouve une ligne par son identifiant (`T1`, `BW2`, `L07`...). */
 export function getLineById(id) {
   return casablancaLines.find((line) => line.id === id);
-}
-
-/**
- * Retourne les lignes d'un type donné (`tramway`, `busway`, `bus`).
- *
- * @param {'tramway'|'busway'|'bus'} type
- * @returns {object[]}
- */
-export function getLinesByType(type) {
-  return casablancaLines.filter((line) => line.type === type);
 }

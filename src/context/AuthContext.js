@@ -1,90 +1,58 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  getStoredSession,
-  loginUser,
-  logoutUser,
-  registerUser,
-} from '../services/authService';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { getStoredSession, loginUser, logoutUser, registerUser } from '../services/authService';
 
+// 1. Le contexte : un canal de partage entre les composants (TP4 partie 5)
 const AuthContext = createContext(null);
 
 /**
- * Fournisseur d'état global pour l'authentification et la session locale.
+ * 2. Le Provider : garde l'utilisateur connecté et le partage avec toute l'application.
  */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userToken, setUserToken] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Reconnexion automatique au lancement si un jeton local est présent
-  useEffect(() => {
-    let isMounted = true;
+  const openSession = (session) => {
+    setUserToken(session.token);
+    setUser(session.user);
+  };
 
+  // Au démarrage, une seule fois ([]) : relit la session enregistrée sur le téléphone
+  useEffect(() => {
     const restoreSession = async () => {
       try {
-        const session = await getStoredSession();
-        if (isMounted) {
-          setUserToken(session.token);
-          setUser(session.user);
-        }
+        openSession(await getStoredSession());
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        setIsLoading(false); // même en cas d'échec, on quitte l'écran de chargement
       }
     };
-
     restoreSession();
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
-  const login = useCallback(async (email, password) => {
-    const session = await loginUser({ email, password });
-    setUserToken(session.token);
-    setUser(session.user);
-    return session;
-  }, []);
+  // En cas d'échec, l'erreur remonte à l'écran, qui affiche le message
+  const login = async (email, password) => {
+    openSession(await loginUser({ email, password }));
+  };
 
-  const register = useCallback(async (fullName, email, password) => {
-    const session = await registerUser({ fullName, email, password });
-    setUserToken(session.token);
-    setUser(session.user);
-    return session;
-  }, []);
+  const register = async (fullName, email, password) => {
+    openSession(await registerUser({ fullName, email, password }));
+  };
 
-  const logout = useCallback(async () => {
+  const logout = async () => {
     await logoutUser();
-    setUserToken(null);
-    setUser(null);
-  }, []);
+    openSession({ token: null, user: null });
+  };
 
-  const value = useMemo(
-    () => ({
-      user,
-      userToken,
-      isLoading,
-      login,
-      register,
-      logout,
-    }),
-    [user, userToken, isLoading, login, register, logout]
+  return (
+    <AuthContext.Provider value={{ user, userToken, isLoading, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-/**
- * Hook pratique pour consommer AuthContext dans les écrans.
- */
+/** 3. Le hook utilisé par les écrans : const { user } = useAuth(); */
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth doit être utilisé à l’intérieur de AuthProvider.');
-  }
+  if (!context) throw new Error('useAuth doit être utilisé à l’intérieur de AuthProvider.');
   return context;
 }
-
-export default AuthContext;

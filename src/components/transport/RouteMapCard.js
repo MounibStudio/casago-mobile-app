@@ -14,9 +14,13 @@ const MODE_LABELS = {
 };
 
 /**
- * Carte SVG du tracé du trajet (utilise react-native-svg hors TP + useMemo du TP4).
+ * Carte du trajet, dessinée avec react-native-svg (hors TP).
+ *
+ * `buildRouteMapModel` transforme les coordonnées GPS en points (x, y).
+ * Il reste à dessiner : Polyline pour le tracé, Circle pour les stations, le départ et l'arrivée.
  */
-export default function RouteMapCard({ geometry, from, to, stations, mode = 'walking', isOffline = false }) {
+export default function RouteMapCard({ geometry, from, to, stations, mode = 'walking', isOffline }) {
+  // Calcul refait seulement si le trajet change (TP4 : useMemo)
   const model = useMemo(
     () => buildRouteMapModel({ geometry, from, to, stations }),
     [geometry, from, to, stations]

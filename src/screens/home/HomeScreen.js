@@ -14,24 +14,31 @@ import { colors, radius, spacing, typography } from '../../theme';
 const DEFAULT_DISTANCE_KM = 3;
 const MAX_PREVIEW = 3;
 
+/** Titre et sous-titre d'un favori, selon que c'est un trajet, un arrêt ou une ligne. */
+function getFavoriteTexts(favorite) {
+  if (favorite.kind === 'route') {
+    const details = [favorite.distanceText, favorite.durationText].filter(Boolean).join(' · ');
+    return {
+      title: `${favorite.from?.label} → ${favorite.to?.label}`,
+      subtitle: details || 'Trajet enregistré',
+    };
+  }
+  if (favorite.kind === 'stop') {
+    return { title: favorite.stopName, subtitle: `Arrêt · Ligne ${favorite.lineId}` };
+  }
+
+  const line = getLineById(favorite.lineId);
+  const lineLabel = `Ligne ${favorite.lineId}`;
+  return { title: line?.name || lineLabel, subtitle: lineLabel };
+}
+
 // Petit composant pour afficher un favori dans l'aperçu (TP2 : props)
 function FavoritePreview({ favorite }) {
-  const isRoute = favorite.kind === 'route';
-  const line = isRoute ? null : getLineById(favorite.lineId);
-
-  const title = isRoute
-    ? `${favorite.from?.label} → ${favorite.to?.label}`
-    : favorite.stopName || line?.name || `Ligne ${favorite.lineId}`;
-
-  const subtitle = isRoute
-    ? [favorite.distanceText, favorite.durationText].filter(Boolean).join(' · ') || 'Trajet enregistré'
-    : favorite.stopName
-      ? `Arrêt · Ligne ${favorite.lineId}`
-      : `Ligne ${favorite.lineId}`;
+  const { title, subtitle } = getFavoriteTexts(favorite);
 
   return (
     <View style={styles.favoriteCard}>
-      <Ionicons name={isRoute ? 'navigate-outline' : 'bus-outline'} size={20} color={colors.primary} />
+      <Ionicons name={favorite.kind === 'route' ? 'navigate-outline' : 'bus-outline'} size={20} color={colors.primary} />
       <View style={styles.favoriteText}>
         <Text style={styles.favoriteTitle} numberOfLines={2}>{title}</Text>
         <Text style={styles.favoriteSubtitle}>{subtitle}</Text>
@@ -50,6 +57,7 @@ export default function HomeScreen({ navigation }) {
 
   const [refreshError, setRefreshError] = useState('');
 
+  // Premier mot du nom complet (/\s+/ = un ou plusieurs espaces)
   const firstName = typeof user?.fullName === 'string' ? user.fullName.trim().split(/\s+/)[0] : '';
 
   // Rassemble les trajets et arrêts favoris pour garder les 3 plus récents (TP4 : useMemo)
@@ -58,11 +66,12 @@ export default function HomeScreen({ navigation }) {
       ...routes.map((route) => ({ ...route, kind: 'route' })),
       ...stops.map((stop) => ({ ...stop, kind: stop.stopName ? 'stop' : 'line' })),
     ];
-    return all
-      .sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0))
-      .slice(0, MAX_PREVIEW);
+    // Un ancien favori peut ne pas avoir de date : il compte alors comme le plus ancien (0)
+    const getDate = (favorite) => Number(favorite.addedAt) || 0;
+    return all.sort((a, b) => getDate(b) - getDate(a)).slice(0, MAX_PREVIEW);
   }, [routes, stops]);
 
+  // Bouton d'actualisation : si une erreur imprévue remonte, on l'affiche (TP5 : try / catch)
   const handleRefresh = async () => {
     setRefreshError('');
     try {
@@ -100,10 +109,12 @@ export default function HomeScreen({ navigation }) {
         />
       )}
 
+      {/* Erreur imprévue : message et bouton « Réessayer » */}
       {refreshError || (error && !isOfflineFallback) ? (
         <ErrorBanner message={refreshError || error} onRetry={loading ? undefined : handleRefresh} />
       ) : null}
 
+      {/* L'API a échoué ou il n'y a pas de connexion : on explique d'où vient le conseil */}
       {error && isOfflineFallback ? (
         <View style={styles.offlineBox}>
           <Ionicons name="information-circle-outline" size={18} color={colors.offline} />

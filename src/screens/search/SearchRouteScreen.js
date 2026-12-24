@@ -9,59 +9,72 @@ import { searchAddress } from '../../services/geocodingService';
 import { getRoute, getTripOptions } from '../../services/routingService';
 import { getItem, removeItem, setItem } from '../../services/storageService';
 import { MAX_RECENT_SEARCHES, STORAGE_KEYS } from '../../utils/constants';
+import { normalizeText } from '../../utils/formatters';
 import { colors, radius, spacing, typography } from '../../theme';
 
+// Un champ garde le texte tapé et, si le lieu est déjà connu, ses coordonnées GPS
 const EMPTY_FIELD = { text: '', place: null };
 const MIN_LENGTH = 3;
+const MAX_SUGGESTIONS = 5;
 
-const normalize = (text) =>
-  String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-
-// Liste des arrêts locaux sans doublon pour l'autocomplétion hors-ligne
-const STOPS = [
-  ...casablancaLines.reduce((map, line) => {
-    for (const stop of line.stops) {
-      const types = map.get(stop) ?? [];
-      if (!types.includes(line.type)) types.push(line.type);
-      map.set(stop, types);
+// Liste de tous les arrêts, sans doublon : { label: 'Anoual', types: ['tramway', 'bus'] }
+const STOPS = [];
+for (const line of casablancaLines) {
+  for (const label of line.stops) {
+    const knownStop = STOPS.find((stop) => stop.label === label);
+    if (!knownStop) {
+      STOPS.push({ label, types: [line.type] });
+    } else if (!knownStop.types.includes(line.type)) {
+      knownStop.types.push(line.type);
     }
-    return map;
-  }, new Map()),
-].map(([label, types]) => ({ label, types }));
-
-function getSuggestions(text, recents) {
-  const query = normalize(text);
-  if (!query) return [];
-
-  const recentPlaces = recents.flatMap((item) => (item?.from?.label && item?.to?.label ? [item.from, item.to] : []));
-  const seen = new Set();
-
-  return [...recentPlaces, ...STOPS]
-    .filter(({ label }) => {
-      const key = normalize(label);
-      if (!key.includes(query) || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, 5);
+  }
 }
 
-function validate(fromText, toText) {
-  const check = (text, emptyMsg) => {
-    const trimmed = text.trim();
-    if (!trimmed) return emptyMsg;
-    return trimmed.length < MIN_LENGTH ? `Au moins ${MIN_LENGTH} caractères.` : undefined;
-  };
+/** Propose 5 lieux au maximum : d'abord les recherches récentes, puis les arrêts (sans Internet). */
+function getSuggestions(text, recents) {
+  const query = normalizeText(text);
+  if (!query) return [];
+
+  const places = [];
+  for (const item of recents) places.push(item.from, item.to);
+
+  const suggestions = [];
+  for (const place of [...places, ...STOPS]) {
+    const name = normalizeText(place.label);
+    const alreadyListed = suggestions.some((item) => normalizeText(item.label) === name);
+    if (name.includes(query) && !alreadyListed && suggestions.length < MAX_SUGGESTIONS) {
+      suggestions.push(place);
+    }
+  }
+  return suggestions;
+}
+
+function validateField(text, emptyMessage) {
+  if (!text.trim()) return emptyMessage;
+  return text.trim().length < MIN_LENGTH ? `Au moins ${MIN_LENGTH} caractères.` : undefined;
+}
+
+/** Vérifie le départ et l'arrivée avant d'appeler les API. */
+function validateSearch(fromText, toText) {
   const errors = {
-    from: check(fromText, 'Saisissez un lieu de départ.'),
-    to: check(toText, "Saisissez un lieu d'arrivée."),
+    from: validateField(fromText, 'Saisissez un lieu de départ.'),
+    to: validateField(toText, "Saisissez un lieu d'arrivée."),
   };
-  if (!errors.from && !errors.to && normalize(fromText) === normalize(toText)) {
+  if (!errors.from && !errors.to && normalizeText(fromText) === normalizeText(toText)) {
     errors.to = "L'arrivée doit être différente du départ.";
   }
   return errors;
 }
 
+/** Deux recherches sont identiques si elles ont le même départ et la même arrivée. */
+function isSameSearch(a, b) {
+  return (
+    normalizeText(a.from.label) === normalizeText(b.from.label) &&
+    normalizeText(a.to.label) === normalizeText(b.to.label)
+  );
+}
+
+/** Donne les coordonnées du lieu : déjà connues, ou demandées à l'API de géocodage. */
 async function resolvePlace({ text, place }) {
   if (place) return place;
   const label = text.trim();
@@ -76,32 +89,34 @@ async function resolvePlace({ text, place }) {
 export default function SearchRouteScreen({ navigation }) {
   const [from, setFrom] = useState(EMPTY_FIELD);
   const [to, setTo] = useState(EMPTY_FIELD);
-  const [activeField, setActiveField] = useState(null);
+  const [activeField, setActiveField] = useState(null); // 'from', 'to' ou null
   const [recents, setRecents] = useState([]);
-  const [errors, setErrors] = useState({});
-  const [error, setError] = useState(null);
+  const [errors, setErrors] = useState({}); // erreurs de saisie, sous chaque champ
+  const [error, setError] = useState(null); // erreur d'API, dans le bandeau rouge
   const [loading, setLoading] = useState(false);
 
-  // Charge l'historique depuis AsyncStorage quand l'écran devient actif
+  // Relit l'historique au premier affichage, puis à chaque retour sur l'écran ('focus')
   useEffect(() => {
     const loadRecents = async () => {
       const saved = await getItem(STORAGE_KEYS.RECENT_SEARCHES, []);
       setRecents(Array.isArray(saved) ? saved.filter((item) => item?.from?.label && item?.to?.label) : []);
     };
     loadRecents();
-    return navigation?.addListener?.('focus', loadRecents);
+    return navigation.addListener('focus', loadRecents);
   }, [navigation]);
 
+  const setField = (field, value) => (field === 'from' ? setFrom(value) : setTo(value));
+
+  // Nouveau texte tapé : les anciennes coordonnées ne sont plus valables
   const changeText = (field, text) => {
-    if (field === 'from') setFrom({ text, place: null });
-    else setTo({ text, place: null });
-    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setField(field, { text, place: null });
+    setErrors((previous) => ({ ...previous, [field]: undefined }));
   };
 
-  const pickSuggestion = (field, suggestion) => {
+  // Une recherche récente a déjà ses coordonnées, un simple nom d'arrêt n'en a pas
+  const pickSuggestion = (suggestion) => {
     const place = 'latitude' in suggestion ? suggestion : null;
-    if (field === 'from') setFrom({ text: suggestion.label, place });
-    else setTo({ text: suggestion.label, place });
+    setField(activeField, { text: suggestion.label, place });
     setActiveField(null);
   };
 
@@ -114,16 +129,20 @@ export default function SearchRouteScreen({ navigation }) {
 
   const selectGpsOrigin = (place) => {
     setFrom({ text: place.label, place });
-    setErrors((prev) => ({ ...prev, from: undefined }));
+    setErrors((previous) => ({ ...previous, from: undefined }));
     setError(null);
     setActiveField(null);
   };
 
-  // Calcule l'itinéraire et ouvre RouteDetails avec toutes les options multimodales
+  /**
+   * Recherche complète (TP5 : try / catch / finally) :
+   * vérifier la saisie, trouver les coordonnées, calculer les trajets,
+   * enregistrer la recherche, puis ouvrir l'écran Détails (TP3 : navigate avec paramètres).
+   */
   const search = async (start = from, end = to) => {
     if (loading) return;
 
-    const formErrors = validate(start.text, end.text);
+    const formErrors = validateSearch(start.text, end.text);
     setErrors(formErrors);
     if (formErrors.from || formErrors.to) return;
 
@@ -138,10 +157,10 @@ export default function SearchRouteScreen({ navigation }) {
       const options = await getTripOptions(origin, destination);
 
       const entry = { from: origin, to: destination };
-      const key = (item) => `${normalize(item.from.label)}>${normalize(item.to.label)}`;
-      const next = [entry, ...recents.filter((item) => key(item) !== key(entry))].slice(0, MAX_RECENT_SEARCHES);
-      setRecents(next);
-      await setItem(STORAGE_KEYS.RECENT_SEARCHES, next);
+      const others = recents.filter((item) => !isSameSearch(item, entry));
+      const newRecents = [entry, ...others].slice(0, MAX_RECENT_SEARCHES);
+      setRecents(newRecents);
+      await setItem(STORAGE_KEYS.RECENT_SEARCHES, newRecents);
 
       navigation.navigate('RouteDetails', {
         title: `${origin.label} → ${destination.label}`,
@@ -160,7 +179,7 @@ export default function SearchRouteScreen({ navigation }) {
     await removeItem(STORAGE_KEYS.RECENT_SEARCHES);
   };
 
-  const activeText = activeField === 'from' ? from.text : activeField === 'to' ? to.text : '';
+  const activeText = activeField === 'from' ? from.text : to.text;
   const suggestions = activeField ? getSuggestions(activeText, recents) : [];
 
   return (
@@ -214,7 +233,7 @@ export default function SearchRouteScreen({ navigation }) {
               : item.types.map((type) => LINE_TYPE_LABELS[type]).join(' · ');
 
             return (
-              <Pressable key={item.label} style={styles.row} onPress={() => pickSuggestion(activeField, item)}>
+              <Pressable key={item.label} style={styles.row} onPress={() => pickSuggestion(item)}>
                 <Ionicons name={isRecent ? 'time-outline' : 'bus-outline'} size={20} color={colors.primary} />
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle}>{item.label}</Text>

@@ -1,5 +1,7 @@
+// Taille du cadre de la carte ; padding = marge autour du tracé
 export const MAP_VIEW = { width: 360, height: 220, padding: 26 };
 
+/** Lit un point et le renvoie au format GeoJSON [longitude, latitude], ou null s'il est invalide. */
 function readPoint(value) {
   const pair = Array.isArray(value)
     ? value
@@ -12,6 +14,7 @@ function readPoint(value) {
     : null;
 }
 
+/** Nettoie une ligne : un point invalide la coupe en deux morceaux. */
 function splitLine(coordinates) {
   if (!Array.isArray(coordinates)) return [];
   const result = [];
@@ -30,7 +33,11 @@ function splitLine(coordinates) {
   return result;
 }
 
-/** Extrait les lignes GeoJSON (LineString, Feature, FeatureCollection, MultiLineString). */
+/**
+ * GeoJSON est le format standard des tracés géographiques. Nos trajets sont des « LineString » :
+ * { type: 'LineString', coordinates: [[longitude, latitude], ...] }
+ * Les autres types prévus par la norme sont aussi acceptés (flatMap, hors TP, réunit les listes).
+ */
 export function extractRouteLines(geometry) {
   if (!geometry) return [];
   if (geometry.type === 'LineString') return splitLine(geometry.coordinates);
@@ -41,47 +48,66 @@ export function extractRouteLines(geometry) {
   return [];
 }
 
-/** Projette les coordonnées GPS du trajet dans le cadre SVG (nord vers le haut). */
+/** Garde les stations qui ont une position valide, avec le nom à afficher. */
+function getValidStations(stations) {
+  if (!Array.isArray(stations)) return [];
+
+  return stations
+    .map((station, index) => ({
+      point: readPoint(station),
+      label: station?.stopName ?? station?.label ?? station?.name ?? `Station ${index + 1}`,
+    }))
+    .filter((station) => station.point !== null);
+}
+
+/**
+ * Transforme les coordonnées GPS du trajet en points (x, y) à dessiner.
+ *
+ * Étape 1 : rassembler tous les points (tracé, départ, arrivée, stations).
+ * Étape 2 : trouver le rectangle qui les contient tous.
+ * Étape 3 : calculer l'échelle pour que ce rectangle tienne dans le cadre.
+ * Étape 4 : convertir chaque point, en centrant le tracé.
+ */
 export function buildRouteMapModel({ geometry, from, to, stations = [] } = {}) {
   const lines = extractRouteLines(geometry);
-  if (!lines.length) return null;
+  if (lines.length === 0) return null;
 
-  const start = readPoint(from) ?? lines[0][0];
+  // Étape 1
   const lastLine = lines[lines.length - 1];
+  const start = readPoint(from) ?? lines[0][0];
   const end = readPoint(to) ?? lastLine[lastLine.length - 1];
+  const validStations = getValidStations(stations);
+  const allPoints = [...lines.flat(), start, end, ...validStations.map((station) => station.point)];
 
-  const validStations = (Array.isArray(stations) ? stations : []).flatMap((station, index) => {
-    const point = readPoint(station);
-    return point ? [{ point, label: station?.stopName ?? station?.label ?? station?.name ?? `Station ${index + 1}` }] : [];
-  });
-
-  const all = [...lines.flat(), start, end, ...validStations.map((s) => s.point)];
-  const avgLat = all.reduce((sum, p) => sum + p[1], 0) / all.length;
-  const correction = Math.cos((avgLat * Math.PI) / 180);
-  const toXY = ([lon, lat]) => [lon * correction, -lat];
-
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const point of all) {
-    const [x, y] = toXY(point);
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
+  // Étape 2 : un degré de longitude est plus court qu'un degré de latitude, d'où le cosinus.
+  // Le signe « - » place le nord en haut, car sur un écran y augmente vers le bas.
+  const averageLat = allPoints.reduce((sum, point) => sum + point[1], 0) / allPoints.length;
+  const correction = Math.cos((averageLat * Math.PI) / 180);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [lon, lat] of allPoints) {
+    minX = Math.min(minX, lon * correction);
+    maxX = Math.max(maxX, lon * correction);
+    minY = Math.min(minY, -lat);
+    maxY = Math.max(maxY, -lat);
   }
 
+  // Étape 3 : on garde la plus petite échelle pour ne pas déformer le tracé.
+  // Une division par 0 donne Infinity : on utilise alors l'échelle 1.
   const { width, height, padding } = MAP_VIEW;
-  const scaleX = maxX > minX ? (width - 2 * padding) / (maxX - minX) : Infinity;
-  const scaleY = maxY > minY ? (height - 2 * padding) / (maxY - minY) : Infinity;
-  const scale = Math.min(scaleX, scaleY);
-  const safeScale = Number.isFinite(scale) ? scale : 1;
+  const smallestScale = Math.min(
+    (width - 2 * padding) / (maxX - minX),
+    (height - 2 * padding) / (maxY - minY)
+  );
+  const scale = Number.isFinite(smallestScale) ? smallestScale : 1;
 
-  const project = (point) => {
-    const [x, y] = toXY(point);
-    return {
-      x: width / 2 + (x - (minX + maxX) / 2) * safeScale,
-      y: height / 2 + (y - (minY + maxY) / 2) * safeScale,
-    };
-  };
+  // Étape 4
+  const project = ([lon, lat]) => ({
+    x: width / 2 + (lon * correction - (minX + maxX) / 2) * scale,
+    y: height / 2 + (-lat - (minY + maxY) / 2) * scale,
+  });
 
   return {
     lines: lines.map((line) => line.map(project)),

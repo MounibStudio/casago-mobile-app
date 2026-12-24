@@ -4,6 +4,7 @@ import { colors, radius, spacing, typography } from '../../theme';
 
 /**
  * Bouton réutilisable CasaGo (TP2 : Pressable + props ; TP5 : ActivityIndicator pendant chargement).
+ * `variant` choisit les couleurs : 'primary', 'outline' ou 'danger'.
  */
 export default function CustomButton({
   title,
@@ -14,26 +15,24 @@ export default function CustomButton({
   icon = null,
   fullWidth = true,
   style,
-  textStyle,
   testID,
 }) {
+  // Pendant un chargement, le bouton est bloqué pour éviter un double appui
   const isDisabled = disabled || loading;
-  const buttonVariantStyle = styles[variant] || styles.primary;
-  const textVariantStyle = styles[`${variant}Text`] || styles.primaryText;
 
   return (
     <Pressable
       testID={testID}
       disabled={isDisabled}
       onPress={onPress}
-      style={[styles.button, fullWidth && styles.fullWidth, buttonVariantStyle, isDisabled && styles.disabled, style]}
+      style={[styles.button, fullWidth && styles.fullWidth, styles[variant], isDisabled && styles.disabled, style]}
     >
       {loading ? (
         <ActivityIndicator size="small" color={variant === 'outline' ? colors.primary : colors.onPrimary} />
       ) : (
         <View style={styles.content}>
           {icon}
-          <Text style={[styles.label, textVariantStyle, textStyle]}>{title}</Text>
+          <Text style={[styles.label, styles[`${variant}Text`]]}>{title}</Text>
         </View>
       )}
     </Pressable>

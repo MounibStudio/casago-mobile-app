@@ -1,31 +1,19 @@
-/**
- * Fonctions utilitaires simples pour la position GPS (zone Casablanca)
- * et les préférences utilisateur (mode favori + critère par défaut).
- */
-
 // Limites géographiques du Grand Casablanca
-export const CASABLANCA_BOUNDS = {
+const CASABLANCA_BOUNDS = {
   minLatitude: 33.45,
   maxLatitude: 33.68,
   minLongitude: -7.77,
   maxLongitude: -7.42,
 };
 
-export const VALID_MOBILITY_MODES = ['Tramway', 'Busway', 'Bus', 'Multimodale'];
-export const VALID_TRIP_CRITERIA = ['Pertinent', 'Moins cher', 'Plus rapide'];
+const VALID_MOBILITY_MODES = ['Tramway', 'Busway', 'Bus', 'Multimodale'];
+const VALID_TRIP_CRITERIA = ['Pertinent', 'Moins cher', 'Plus rapide'];
 
-export const DEFAULT_PREFERENCES = {
-  mode: 'Multimodale',
-  criterion: 'Pertinent',
-};
+export const DEFAULT_PREFERENCES = { mode: 'Multimodale', criterion: 'Pertinent' };
 
-/**
- * Vérifie si une coordonnée GPS se trouve dans la zone de Casablanca.
- */
+/** Vérifie si une position GPS se trouve dans la zone de Casablanca. */
 export function isInsideCasablanca(latitude, longitude) {
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-    return false;
-  }
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return false;
 
   return (
     latitude >= CASABLANCA_BOUNDS.minLatitude &&
@@ -35,32 +23,14 @@ export function isInsideCasablanca(latitude, longitude) {
   );
 }
 
-/**
- * Normalise l'objet lu depuis `@casago_preferences`
- * en gardant toujours un `mode` et un `criterion` valides.
- */
-export function normalizePreferences(rawPreferences) {
-  // Ancien format éventuel : une simple chaîne (ex. "Tramway")
-  if (typeof rawPreferences === 'string') {
-    const mode = VALID_MOBILITY_MODES.includes(rawPreferences)
-      ? rawPreferences
-      : DEFAULT_PREFERENCES.mode;
-
-    return {
-      mode,
-      criterion: DEFAULT_PREFERENCES.criterion,
-    };
-  }
-
-  const rawMode = rawPreferences?.mode;
-  const rawCriterion = rawPreferences?.criterion;
+/** Préférences lues dans AsyncStorage : une valeur absente ou inconnue est remplacée par défaut. */
+export function normalizePreferences(saved) {
+  // Ancien format : seulement le nom du mode (ex. "Tramway")
+  const mode = typeof saved === 'string' ? saved : saved?.mode;
+  const criterion = saved?.criterion;
 
   return {
-    mode: VALID_MOBILITY_MODES.includes(rawMode)
-      ? rawMode
-      : DEFAULT_PREFERENCES.mode,
-    criterion: VALID_TRIP_CRITERIA.includes(rawCriterion)
-      ? rawCriterion
-      : DEFAULT_PREFERENCES.criterion,
+    mode: VALID_MOBILITY_MODES.includes(mode) ? mode : DEFAULT_PREFERENCES.mode,
+    criterion: VALID_TRIP_CRITERIA.includes(criterion) ? criterion : DEFAULT_PREFERENCES.criterion,
   };
 }

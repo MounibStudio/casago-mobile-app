@@ -12,7 +12,11 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 
 /**
- * Point d'entrée de CasaGo (TP4 : Contextes globaux ; TP3 : NavigationContainer).
+ * Point d'entrée de CasaGo.
+ *
+ * Les trois Providers entourent toute l'application : chaque écran peut lire l'utilisateur,
+ * la météo et les favoris sans passer par les props (TP4 partie 5).
+ * NavigationContainer gère la navigation (TP3).
  */
 export default function App() {
   return (

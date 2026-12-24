@@ -2,54 +2,45 @@ import { getItem, removeItem, setItem } from './storageService';
 import { STORAGE_KEYS } from '../utils/constants';
 
 /**
- * Extrait les informations publiques d'un utilisateur (sans mot de passe).
+ * Authentification locale : les comptes sont enregistrés sur le téléphone (TP6 : AsyncStorage).
  */
-function sanitizeUser(user) {
-  if (!user) return null;
-  const { password: _password, ...safeUser } = user;
-  return safeUser;
+
+/** Deux adresses qui ne diffèrent que par les majuscules désignent le même compte. */
+function cleanEmail(email) {
+  return String(email).trim().toLowerCase();
 }
 
-/**
- * Génère un jeton de session local unique.
- */
-function generateSessionToken(userId) {
+/** Lit la liste des comptes ; une donnée abîmée est remplacée par une liste vide. */
+async function getUsers() {
+  const users = await getItem(STORAGE_KEYS.USERS_DB, []);
+  return Array.isArray(users) ? users : [];
+}
+
+/** Ouvre la session : enregistre un jeton et le profil (sans le mot de passe). */
+async function openSession(account) {
+  const user = { ...account };
+  delete user.password;
+
   const randomPart = Math.random().toString(36).slice(2, 10);
-  return `casago_${userId}_${Date.now()}_${randomPart}`;
+  const token = `casago_${user.id}_${Date.now()}_${randomPart}`;
+
+  await setItem(STORAGE_KEYS.AUTH_TOKEN, token);
+  await setItem(STORAGE_KEYS.USER_PROFILE, user);
+  return { token, user };
 }
 
-/**
- * Enregistre la session active dans AsyncStorage.
- */
-async function persistSession(user) {
-  const safeUser = sanitizeUser(user);
-  const token = generateSessionToken(safeUser.id);
-
-  await Promise.all([
-    setItem(STORAGE_KEYS.AUTH_TOKEN, token),
-    setItem(STORAGE_KEYS.USER_PROFILE, safeUser),
-  ]);
-
-  return { token, user: safeUser };
-}
-
-/**
- * Inscrit un nouvel utilisateur en vérifiant l'unicité de l'e-mail.
- */
+/** Inscription : refuse une adresse déjà utilisée, puis enregistre le compte. */
 export async function registerUser({ fullName, email, password }) {
-  const normalizedEmail = String(email).trim().toLowerCase();
-  const storedUsers = await getItem(STORAGE_KEYS.USERS_DB, []);
-  const users = Array.isArray(storedUsers) ? storedUsers : [];
+  const users = await getUsers();
 
-  const alreadyExists = users.some((u) => u.email === normalizedEmail);
-  if (alreadyExists) {
+  if (users.some((user) => user.email === cleanEmail(email))) {
     throw new Error('Un compte existe déjà avec cette adresse e-mail.');
   }
 
   const newUser = {
     id: `user_${Date.now()}`,
     fullName: String(fullName).trim(),
-    email: normalizedEmail,
+    email: cleanEmail(email),
     password,
     createdAt: new Date().toISOString(),
   };
@@ -58,51 +49,29 @@ export async function registerUser({ fullName, email, password }) {
   if (!saved) {
     throw new Error("Impossible d'enregistrer le compte localement.");
   }
-
-  return persistSession(newUser);
+  return openSession(newUser);
 }
 
-/**
- * Vérifie les identifiants dans AsyncStorage et ouvre une session.
- */
+/** Connexion : cherche un compte avec cet e-mail et ce mot de passe. */
 export async function loginUser({ email, password }) {
-  const normalizedEmail = String(email).trim().toLowerCase();
-  const storedUsers = await getItem(STORAGE_KEYS.USERS_DB, []);
-  const users = Array.isArray(storedUsers) ? storedUsers : [];
+  const users = await getUsers();
+  const user = users.find((item) => item.email === cleanEmail(email) && item.password === password);
 
-  const matchedUser = users.find(
-    (u) => u.email === normalizedEmail && u.password === password
-  );
-
-  if (!matchedUser) {
+  if (!user) {
     throw new Error('Adresse e-mail ou mot de passe incorrect.');
   }
-
-  return persistSession(matchedUser);
+  return openSession(user);
 }
 
-/**
- * Récupère la session active au démarrage de l'application.
- */
+/** Au démarrage : relit la session pour rester connecté après la fermeture de l'application. */
 export async function getStoredSession() {
-  const [token, user] = await Promise.all([
-    getItem(STORAGE_KEYS.AUTH_TOKEN, null),
-    getItem(STORAGE_KEYS.USER_PROFILE, null),
-  ]);
-
-  if (!token || !user) {
-    return { token: null, user: null };
-  }
-
-  return { token, user };
+  const token = await getItem(STORAGE_KEYS.AUTH_TOKEN);
+  const user = await getItem(STORAGE_KEYS.USER_PROFILE);
+  return token && user ? { token, user } : { token: null, user: null };
 }
 
-/**
- * Ferme la session utilisateur en conservant les comptes et les favoris.
- */
+/** Déconnexion : efface la session mais garde les comptes et les favoris. */
 export async function logoutUser() {
-  await Promise.all([
-    removeItem(STORAGE_KEYS.AUTH_TOKEN),
-    removeItem(STORAGE_KEYS.USER_PROFILE),
-  ]);
+  await removeItem(STORAGE_KEYS.AUTH_TOKEN);
+  await removeItem(STORAGE_KEYS.USER_PROFILE);
 }

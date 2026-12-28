@@ -44,7 +44,7 @@ Sur le plan technique, j'ai mis en place la structure initiale du projet Expo, l
 ### Sprint 5 — Tests unifiés, documentation finale et simplification
 
 - **Unification des tests (PR `#74`) :** regroupement des anciens scripts dispersés dans un unique fichier hors-ligne `docs/tests/casago-test.mjs` lancé avec `npm test`.
-- **Livrables finaux (`#32`, `CR-S03`, L4) :** rédaction du compte-rendu final `docs/meetings/CR-S03.md`, du rapport de tests `docs/RAPPORT_TESTS.md` et de la présente fiche récapitulative.
+- **Livrables finaux (`#32`, `CR-S03-S04`, L4) :** rédaction du compte-rendu final `docs/meetings/CR-S03-S04.md`, du rapport de tests `docs/RAPPORT_TESTS.md` et de la présente fiche récapitulative.
 - **Branche de test et simplification (`refactor/simplify-app`) :** allègement de la base de code pour la soutenance (retrait des animations/hooks hors cours, regroupement des styles en bas de chaque fichier dans `StyleSheet.create` et ajout de commentaires en français) sans perte de fonctionnalités.
 
 ---
@@ -64,7 +64,7 @@ Sur le plan technique, j'ai mis en place la structure initiale du projet Expo, l
 | `src/screens/profile/ProfileScreen.js` | Profil, préférences de transport/critère, cache et déconnexion |
 | `src/components/transport/GpsLocationButton.js` | Bouton GPS dans la recherche d'itinéraire |
 | `docs/tests/casago-test.mjs` | Suite unique de 7 tests unitaires (`npm test`) |
-| `docs/meetings/` & `docs/RAPPORT_TESTS.md` | Comptes-rendus (`CR-S01`, `CR-S02-S03`, `CR-S03`) et rapport de tests (L4) |
+| `docs/meetings/` & `docs/RAPPORT_TESTS.md` | Comptes-rendus (`CR-S01`, `CR-S02-S03`, `CR-S03-S04`) et rapport de tests (L4) |
 
 ---
 

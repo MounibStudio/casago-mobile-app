@@ -12,7 +12,7 @@
  * Position = moyenne des points d'arrêt de la ligne (les deux sens).
  */
 
-export const STOP_COORDINATES = {
+const STOP_COORDINATES = {
   // T1
   'T1:Sidi Moumen': { latitude: 33.586958, longitude: -7.501522 },
   'T1:Ennassim': { latitude: 33.584857, longitude: -7.504721 },
@@ -363,7 +363,7 @@ export const STOP_COORDINATES = {
 const EARTH_RADIUS_M = 6371000;
 const toRadians = (degrees) => (degrees * Math.PI) / 180;
 
-/** Distance à vol d'oiseau en mètres (formule de haversine). */
+/** Distance à vol d'oiseau en mètres (formule de haversine, qui tient compte de la Terre ronde). */
 export function getDistanceBetween(lat1, lng1, lat2, lng2) {
   const dLat = toRadians(lat2 - lat1);
   const dLng = toRadians(lng2 - lng1);
@@ -374,49 +374,28 @@ export function getDistanceBetween(lat1, lng1, lat2, lng2) {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
 }
 
-/**
- * Coordonnées d'un arrêt d'une ligne.
- *
- * @returns {{ latitude: number, longitude: number } | null} `null` si l'arrêt n'est pas renseigné
- */
+/** Coordonnées d'un arrêt, ou `null` s'il n'est pas renseigné. */
 export function getStopCoordinates(lineId, stopName) {
   return STOP_COORDINATES[`${lineId}:${stopName}`] ?? null;
 }
 
 /**
- * Arrêt renseigné le plus proche d'un point, sur une ligne ou sur tout le réseau.
- *
- * @param {number} lat
- * @param {number} lng
- * @param {string} [lineId] Ligne à chercher (toutes les lignes si absent)
- * @returns {{ lineId: string, stopName: string, latitude: number, longitude: number,
- *   distanceMeters: number } | null} `null` si aucun arrêt n'est renseigné
+ * Cherche l'arrêt le plus proche d'un point, sur une ligne ou sur tout le réseau (sans `lineId`).
+ * On parcourt tous les arrêts en gardant à chaque fois le plus proche trouvé.
  */
 export function findNearestStop(lat, lng, lineId) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return null;
-  }
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
 
   let nearest = null;
 
-  for (const [key, coords] of Object.entries(STOP_COORDINATES)) {
-    const separator = key.indexOf(':');
-    const keyLineId = key.slice(0, separator);
-
-    if (!coords || (lineId && keyLineId !== lineId)) {
-      continue;
-    }
+  for (const key of Object.keys(STOP_COORDINATES)) {
+    const coords = STOP_COORDINATES[key];
+    const [stopLineId, stopName] = key.split(':'); // clé « T1:Anoual »
+    if (!coords || (lineId && stopLineId !== lineId)) continue; // passe à l'arrêt suivant
 
     const distance = getDistanceBetween(lat, lng, coords.latitude, coords.longitude);
-
     if (!nearest || distance < nearest.distanceMeters) {
-      nearest = {
-        lineId: keyLineId,
-        stopName: key.slice(separator + 1),
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        distanceMeters: Math.round(distance),
-      };
+      nearest = { lineId: stopLineId, stopName, ...coords, distanceMeters: Math.round(distance) };
     }
   }
 

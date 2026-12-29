@@ -17,12 +17,13 @@ export default function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [authError, setAuthError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({}); // erreur sous chaque champ
+  const [authError, setAuthError] = useState(''); // erreur générale, en haut du formulaire
+  const [submitting, setSubmitting] = useState(false); // true pendant l'inscription
 
+  // L'erreur d'un champ disparaît dès que l'utilisateur le corrige
   const clearFieldError = (field) => {
-    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
     setAuthError('');
   };
 

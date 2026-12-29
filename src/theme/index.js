@@ -1,14 +1,4 @@
-import { colors } from './colors';
-import { spacing, radius } from './spacing';
-import { typography } from './typography';
-import { shadows } from './shadows';
-
-export { colors, spacing, radius, typography, shadows };
-
-export default {
-  colors,
-  spacing,
-  radius,
-  typography,
-  shadows,
-};
+// Point d'entrée du thème : un seul import donne les couleurs, les espacements et les textes
+export { colors } from './colors';
+export { spacing, radius } from './spacing';
+export { typography } from './typography';

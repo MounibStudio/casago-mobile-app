@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../theme';
 import { formatTemperature, formatWindSpeed } from '../../utils/formatters';
 
+/** Traduit le code météo WMO en texte et en icône (même idée que `decrire` dans le TP5). */
 function getWeatherInfo(code) {
   if (code === 0) return { label: 'Ciel dégagé', icon: 'sunny-outline' };
   if (code <= 2) return { label: 'Partiellement nuageux', icon: 'partly-sunny-outline' };
@@ -14,24 +15,25 @@ function getWeatherInfo(code) {
   return { label: 'Météo variable', icon: 'cloud-outline' };
 }
 
+/** « 2026-12-24T10:15 » devient « 24/12/2026 à 10:15 ». */
 function formatWeatherTime(time) {
   if (typeof time !== 'string' || !time.includes('T')) return null;
-  const [datePart, hourPart] = time.split('T');
-  const [year, month, day] = datePart.split('-');
-  if (!year || !month || !day || !hourPart) return null;
-  return `${day}/${month}/${year} à ${hourPart.slice(0, 5)}`;
+  const [date, hour] = time.split('T');
+  const [year, month, day] = date.split('-');
+  if (!year || !month || !day || !hour) return null;
+  return `${day}/${month}/${year} à ${hour.slice(0, 5)}`;
 }
 
 /**
  * Carte météo actuelle + conseil mobilité (TP2 : View/Text + props ; TP4 : memo).
  */
-function WeatherRecommendationCard({ weather, recommendation, isOfflineFallback = false }) {
+function WeatherRecommendationCard({ weather, recommendation, isOfflineFallback }) {
   const info = getWeatherInfo(weather?.weatherCode);
   const weatherTime = formatWeatherTime(weather?.time);
   const precipitation = Number.isFinite(weather?.precipitation) ? `${weather.precipitation} mm/h` : '--';
 
-  const rule = recommendation?.rule;
-  const isAlert = ['R1', 'R2', 'R3', 'R4'].includes(rule);
+  // Règles R1 à R4 (pluie, chaleur, vent) : le conseil s'affiche en orange
+  const isAlert = ['R1', 'R2', 'R3', 'R4'].includes(recommendation?.rule);
   const adviceBoxStyle = isAlert ? styles.adviceAlert : styles.adviceOk;
   const adviceTextStyle = isAlert ? styles.adviceAlertText : styles.adviceOkText;
 

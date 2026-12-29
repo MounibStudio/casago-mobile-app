@@ -6,16 +6,13 @@ import LineCard from '../../components/transport/LineCard';
 import { CustomButton } from '../../components/common';
 import { useFavorites } from '../../context/FavoritesContext';
 import { casablancaLines, LINE_TYPES, LINE_TYPE_LABELS } from '../../data/casablancaLines';
+import { normalizeText } from '../../utils/formatters';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const FILTERS = [
   { id: 'all', label: 'Tous' },
   ...LINE_TYPES.map((type) => ({ id: type, label: LINE_TYPE_LABELS[type] })),
 ];
-
-function normalize(value) {
-  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-}
 
 /**
  * Écran Lignes & Arrêts (TP4 : FlatList + useState + useMemo + FavoritesContext).
@@ -25,14 +22,13 @@ export default function LinesStopsScreen({ navigation }) {
   const [activeFilter, setActiveFilter] = useState('all');
   const { isStopFavorite, toggleStopFavorite } = useFavorites();
 
-  // Filtre localement les lignes selon le type et le texte saisi (TP4 : useMemo)
+  // Le filtre n'est recalculé que si le texte ou le type change (TP4 : useMemo)
   const filteredLines = useMemo(() => {
-    const search = normalize(query).trim();
+    const search = normalizeText(query);
     return casablancaLines.filter((line) => {
       if (activeFilter !== 'all' && line.type !== activeFilter) return false;
-      if (!search) return true;
-      const haystack = normalize([line.code, line.name, LINE_TYPE_LABELS[line.type], ...line.stops].join(' '));
-      return haystack.includes(search);
+      const words = [line.code, line.name, LINE_TYPE_LABELS[line.type], ...line.stops];
+      return normalizeText(words.join(' ')).includes(search);
     });
   }, [activeFilter, query]);
 

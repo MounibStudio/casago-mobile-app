@@ -1,118 +1,79 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { STORAGE_KEYS } from '../utils/constants';
 
 /**
- * Couche de persistance locale partagée par toute l'application.
+ * Stockage local de l'application (TP6 : AsyncStorage).
  *
- * Toutes les opérations sont sérialisées en JSON et encapsulées dans un
- * `try/catch` : une donnée corrompue ou un stockage indisponible ne doit
- * jamais faire planter un écran, on retombe sur une valeur par défaut.
+ * AsyncStorage ne garde que du texte : on utilise JSON.stringify pour écrire
+ * et JSON.parse pour lire. Le try / catch évite de bloquer un écran si le stockage échoue.
  */
 
-/**
- * Lit une valeur JSON depuis AsyncStorage.
- *
- * @param {string} key Clé (`STORAGE_KEYS.*`)
- * @param {*} fallback Valeur retournée si la clé est absente ou illisible
- * @returns {Promise<*>} Valeur désérialisée ou `fallback`
- */
+/** Affiche le problème dans la console, seulement pendant le développement (__DEV__ est fourni par Expo). */
+function warn(message, error) {
+  if (__DEV__) console.warn(message, error);
+}
+
+/** Lit une valeur. Si elle est absente ou illisible, renvoie `fallback`. */
 export async function getItem(key, fallback = null) {
-  if (!key) {
-    return fallback;
+  if (!key) return fallback;
+
+  let text = null;
+  try {
+    text = await AsyncStorage.getItem(key);
+  } catch (error) {
+    warn(`Lecture impossible : ${key}`, error);
   }
+  if (text === null || text === undefined) return fallback;
 
   try {
-    const rawValue = await AsyncStorage.getItem(key);
-
-    if (rawValue === null || rawValue === undefined) {
-      return fallback;
-    }
-
-    try {
-      return JSON.parse(rawValue);
-    } catch (parseError) {
-      // Donnée corrompue (ancien format, écriture partielle) : on la supprime
-      // pour éviter de bloquer durablement l'écran qui la consomme.
-      await AsyncStorage.removeItem(key).catch(() => {});
-      return fallback;
-    }
-  } catch (error) {
-    if (__DEV__) {
-      console.warn(`[storageService] lecture impossible pour "${key}"`, error);
-    }
+    return JSON.parse(text);
+  } catch {
+    await removeItem(key); // donnée abîmée : on la supprime pour ne pas bloquer l'écran
     return fallback;
   }
 }
 
-/**
- * Écrit une valeur JSON dans AsyncStorage.
- *
- * @param {string} key
- * @param {*} value Valeur sérialisable
- * @returns {Promise<boolean>} `true` si l'écriture a réussi
- */
+/** Enregistre une valeur. Renvoie `true` si l'écriture a réussi. */
 export async function setItem(key, value) {
-  if (!key) {
-    return false;
-  }
+  if (!key) return false;
 
   try {
     await AsyncStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch (error) {
-    if (__DEV__) {
-      console.warn(`[storageService] écriture impossible pour "${key}"`, error);
-    }
+    warn(`Écriture impossible : ${key}`, error);
     return false;
   }
 }
 
-/**
- * Supprime une clé.
- *
- * @param {string} key
- * @returns {Promise<boolean>} `true` si la suppression a réussi
- */
+/** Supprime une valeur. Renvoie `true` si la suppression a réussi. */
 export async function removeItem(key) {
-  if (!key) {
-    return false;
-  }
+  if (!key) return false;
 
   try {
     await AsyncStorage.removeItem(key);
     return true;
   } catch (error) {
-    if (__DEV__) {
-      console.warn(`[storageService] suppression impossible pour "${key}"`, error);
-    }
+    warn(`Suppression impossible : ${key}`, error);
     return false;
   }
 }
 
-/**
- * Alias explicite de `removeItem` utilisé pour vider une entrée précise.
- *
- * @param {string} key
- * @returns {Promise<boolean>}
- */
-export async function clearKey(key) {
-  return removeItem(key);
+// ---- Cache : éviter de rappeler une API pour une réponse déjà reçue ----
+
+/** Une entrée du cache est récente si son âge ne dépasse pas la durée autorisée. */
+export function isFresh(entry, maxAgeMs) {
+  return Boolean(entry) && Date.now() - entry.savedAt < maxAgeMs;
 }
 
-/**
- * Supprime toutes les clés gérées par CasaGo (`@casago_*`).
- * Utile à la déconnexion pour ne pas laisser de données utilisateur.
- *
- * @returns {Promise<boolean>} `true` si le nettoyage a réussi
- */
-export async function clearAppStorage() {
-  try {
-    await AsyncStorage.multiRemove(Object.values(STORAGE_KEYS));
-    return true;
-  } catch (error) {
-    if (__DEV__) {
-      console.warn('[storageService] nettoyage du stockage impossible', error);
-    }
-    return false;
+/** Ajoute une entrée au cache et supprime les anciennes, pour qu'il ne grossisse pas sans fin. */
+export async function saveInCache(storageKey, entryKey, data, maxAgeMs) {
+  const oldCache = (await getItem(storageKey, {})) || {};
+  const newCache = {};
+
+  for (const key of Object.keys(oldCache)) {
+    if (isFresh(oldCache[key], maxAgeMs)) newCache[key] = oldCache[key];
   }
+
+  newCache[entryKey] = { savedAt: Date.now(), ...data };
+  await setItem(storageKey, newCache);
 }

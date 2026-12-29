@@ -68,6 +68,7 @@ export default function AgenciesSubscriptionsScreen() {
   const [subscriptionNetwork, setSubscriptionNetwork] = useState('all');
   const [subscriptionProfile, setSubscriptionProfile] = useState('all');
 
+  // Données locales filtrées ; « all » signifie « pas de filtre » (TP4 : useMemo)
   const agencies = useMemo(
     () => filterAgencies({ network: agencyNetwork === 'all' ? undefined : agencyNetwork, query: agencyQuery }),
     [agencyNetwork, agencyQuery]

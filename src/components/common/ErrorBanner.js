@@ -5,17 +5,11 @@ import CustomButton from './CustomButton';
 import { colors, radius, spacing, typography } from '../../theme';
 
 /**
- * Bandeau d'erreur réutilisable : message clair + bouton « Réessayer ».
- *
- * @param {object} props
- * @param {string} props.message Message affiché (ex. `error.message` venant d'apiClient)
- * @param {() => void} [props.onRetry] Relance l'action ; sans lui, pas de bouton
- * @param {string} [props.retryLabel] Libellé du bouton
+ * Bandeau d'erreur : un message clair et un bouton « Réessayer » (TP5 partie 3).
+ * Sans message, rien n'est affiché ; sans `onRetry`, le bouton est caché.
  */
-export default function ErrorBanner({ message, onRetry, retryLabel = 'Réessayer' }) {
-  if (!message) {
-    return null;
-  }
+export default function ErrorBanner({ message, onRetry }) {
+  if (!message) return null;
 
   return (
     <View style={styles.container} accessibilityRole="alert">
@@ -25,7 +19,7 @@ export default function ErrorBanner({ message, onRetry, retryLabel = 'Réessayer
       </View>
       {onRetry ? (
         <CustomButton
-          title={retryLabel}
+          title="Réessayer"
           onPress={onRetry}
           variant="danger"
           icon={<Ionicons name="refresh" size={18} color={colors.surface} />}

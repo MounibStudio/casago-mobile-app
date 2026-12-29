@@ -28,6 +28,13 @@ const EMPTY_STATES = {
   },
 };
 
+/** Titre de l'écran Détails quand on ouvre une ligne ou un arrêt favori. */
+function getLineTitle({ lineId, stopName }) {
+  if (stopName) return `Arrêt ${stopName} · Ligne ${lineId}`;
+  const line = getLineById(lineId);
+  return line ? `Ligne ${line.code} : ${line.terminus.from} ↔ ${line.terminus.to}` : `Ligne ${lineId}`;
+}
+
 /**
  * Écran Favoris consultable 100 % hors-ligne (TP4 : FlatList + FavoritesContext).
  */
@@ -35,6 +42,7 @@ export default function FavoritesScreen({ navigation }) {
   const { routes, stops, isLoading, removeFavorite } = useFavorites();
   const [segment, setSegment] = useState('routes');
 
+  // « kind » indique à la carte quoi afficher : un trajet, un arrêt ou une ligne
   const routeItems = useMemo(() => routes.map((route) => ({ ...route, kind: 'route' })), [routes]);
   const stopItems = useMemo(
     () => stops.map((stop) => ({ ...stop, kind: stop.stopName ? 'stop' : 'line' })),
@@ -54,15 +62,8 @@ export default function FavoritesScreen({ navigation }) {
       return;
     }
 
-    const line = getLineById(favorite.lineId);
-    const title = favorite.stopName
-      ? `Arrêt ${favorite.stopName} · Ligne ${favorite.lineId}`
-      : line
-        ? `Ligne ${line.code} : ${line.terminus.from} ↔ ${line.terminus.to}`
-        : `Ligne ${favorite.lineId}`;
-
     navigation.navigate('RouteDetails', {
-      title,
+      title: getLineTitle(favorite),
       lineId: favorite.lineId,
       stopName: favorite.stopName,
     });

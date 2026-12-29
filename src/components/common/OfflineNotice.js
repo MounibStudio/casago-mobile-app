@@ -8,16 +8,16 @@ import { colors, spacing, typography } from '../../theme';
 
 /**
  * Bandeau affiché en haut de l'application quand Internet est coupé.
- * Utilise NetInfo (hors TP) écouté dans un useEffect avec nettoyage (TP4).
+ *
+ * NetInfo (hors TP) prévient à chaque changement de connexion.
+ * On s'abonne dans un useEffect, et on se désabonne dans son return (TP4 : nettoyage).
  */
 export default function OfflineNotice() {
   const { isOffline, updateNetworkStatus } = useWeather();
 
   useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((state) => {
-      updateNetworkStatus(state);
-    });
-    return () => unsubscribe();
+    const unsubscribe = NetInfo.addEventListener(updateNetworkStatus);
+    return unsubscribe;
   }, [updateNetworkStatus]);
 
   if (!isOffline) return null;

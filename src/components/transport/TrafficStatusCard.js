@@ -18,7 +18,7 @@ const WEATHER_ADVICE = {
  * Carte d'état du trafic à Casablanca (TP4 : useState + useEffect avec clearInterval).
  */
 export default function TrafficStatusCard({ recommendation }) {
-  const [traffic, setTraffic] = useState(() => getRushHour());
+  const [traffic, setTraffic] = useState(getRushHour());
 
   // Actualise l'état du trafic toutes les 30 secondes (TP4 : nettoyage du timer)
   useEffect(() => {

@@ -26,7 +26,10 @@ const TAB_ICONS = {
   ProfilTab: ['person', 'person-outline'],
 };
 
-// Crée une pile Stack par onglet pour ouvrir Détails ou Agences sans quitter l'onglet
+/**
+ * Crée une pile (Stack) pour un onglet : l'écran principal, puis Détails et Agences au-dessus.
+ * Les 4 onglets utilisent la même fonction, et la barre du bas reste visible.
+ */
 function createTabStack(screenName, MainComponent, title) {
   return function TabStack() {
     return (
@@ -58,7 +61,7 @@ export default function MainTabNavigator() {
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabBarLabel,
         tabBarIcon: ({ focused, color }) => {
-          const [active, inactive] = TAB_ICONS[route.name] || ['ellipse', 'ellipse-outline'];
+          const [active, inactive] = TAB_ICONS[route.name];
           return <Ionicons name={focused ? active : inactive} size={22} color={color} />;
         },
       })}

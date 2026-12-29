@@ -23,21 +23,25 @@ const TRIP_CRITERIA = [
   { id: 'Plus rapide', label: 'Plus rapide', icon: 'flash-outline' },
 ];
 
+/** Initiales de l'avatar : « Sara Alami » donne « SA ». */
 function getInitials(fullName) {
-  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'CG';
-  return parts.slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+  // /\s+/ = un ou plusieurs espaces
+  const words = String(fullName || '').split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'CG';
+  return words.slice(0, 2).map((word) => word[0].toUpperCase()).join('');
 }
 
+/** Indique si une météo est enregistrée et utilisable hors-ligne (moins de 6 h). */
 function getWeatherCacheLabel(weatherCache) {
-  const timestamp = weatherCache?.cachedAt || weatherCache?.updatedAt || weatherCache?.timestamp;
-  if (!weatherCache || !timestamp) return 'Aucun cache enregistré';
+  // Les anciennes versions enregistraient la date sous un autre nom
+  const savedAt = weatherCache?.cachedAt || weatherCache?.updatedAt || weatherCache?.timestamp;
+  if (!savedAt) return 'Aucun cache enregistré';
 
-  const age = Date.now() - new Date(timestamp).getTime();
+  const age = Date.now() - new Date(savedAt).getTime();
   if (Number.isNaN(age) || age < 0) return 'Horodatage indisponible';
   if (age >= CACHE_DURATIONS.WEATHER) return 'Cache expiré';
 
-  const time = new Date(timestamp).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const time = new Date(savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return `En cache · Actualisé à ${time}`;
 }
 
@@ -73,21 +77,18 @@ export default function ProfileScreen({ navigation }) {
   // Recharge préférences, historique et cache météo à chaque affichage de l'onglet
   useEffect(() => {
     const loadProfileData = async () => {
-      const [rawPrefs, searches, cache] = await Promise.all([
-        getItem(STORAGE_KEYS.PREFERENCES, DEFAULT_PREFERENCES),
-        getItem(STORAGE_KEYS.RECENT_SEARCHES, []),
-        getItem(STORAGE_KEYS.WEATHER_CACHE, null),
-      ]);
+      const preferences = normalizePreferences(await getItem(STORAGE_KEYS.PREFERENCES));
+      const searches = await getItem(STORAGE_KEYS.RECENT_SEARCHES, []);
+      const cache = await getItem(STORAGE_KEYS.WEATHER_CACHE);
 
-      const prefs = normalizePreferences(rawPrefs);
-      setPreferredMode(prefs.mode);
-      setPreferredCriterion(prefs.criterion);
+      setPreferredMode(preferences.mode);
+      setPreferredCriterion(preferences.criterion);
       setSearchesCount(Array.isArray(searches) ? searches.length : 0);
       setWeatherCache(cache);
     };
 
     loadProfileData();
-    return navigation?.addListener?.('focus', loadProfileData);
+    return navigation.addListener('focus', loadProfileData);
   }, [navigation]);
 
   // Efface le message de confirmation après 2,5 secondes (TP4 : nettoyage useEffect)

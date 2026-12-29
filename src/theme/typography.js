@@ -5,13 +5,6 @@
  */
 
 export const typography = {
-  display: {
-    fontSize: 34,
-    fontWeight: '800',
-    lineHeight: 42,
-    letterSpacing: -1,
-  },
-
   h1: {
     fontSize: 28,
     fontWeight: '700',
@@ -62,11 +55,5 @@ export const typography = {
     fontSize: 16,
     fontWeight: '600',
     lineHeight: 22,
-  },
-
-  navigation: {
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 16,
   },
 };

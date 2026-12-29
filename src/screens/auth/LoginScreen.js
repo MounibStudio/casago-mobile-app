@@ -15,16 +15,18 @@ export default function LoginScreen({ navigation }) {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [authError, setAuthError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({}); // erreur sous chaque champ
+  const [authError, setAuthError] = useState(''); // erreur générale, en haut du formulaire
+  const [submitting, setSubmitting] = useState(false); // true pendant la connexion
 
+  // L'erreur d'un champ disparaît dès que l'utilisateur le corrige
   const clearFieldError = (field) => {
-    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
     setAuthError('');
   };
 
-  // Valide les champs puis appelle login() depuis AuthContext
+  // Vérifie les champs, puis appelle login() du contexte.
+  // Si login() réussit, RootNavigator affiche tout seul les onglets : pas besoin de navigate().
   const handleLogin = async () => {
     if (submitting) return;
 

@@ -30,7 +30,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node docs/tests/casago-test.mjs"
+    "test": "node docs/tests/casago-test.mjs && node docs/tests/regression-test.mjs"
   },
   "private": true
 }
